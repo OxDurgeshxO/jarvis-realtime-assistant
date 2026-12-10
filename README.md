@@ -8,7 +8,7 @@ A voice and text assistant with a sci-fi cockpit UI: a React + TypeScript fronte
 
 ## What it does
 
-**Frontend** (works on its own, no backend or API key needed):
+**Frontend** (works on its own, no backend or API key needed; see [Frontend to backend](#frontend-to-backend)):
 
 - Text chat, plus voice input and spoken replies through the browser's Web Speech API.
 - Answers simple commands such as arithmetic in the browser.
@@ -54,7 +54,7 @@ pip install -r requirements-dev.txt
 python -m pytest -v
 ```
 
-Result on `main` (commit `1fd30b5`, Python 3.11.9, `openai-whisper` not installed): **20 passed**. The tests do not need an API key.
+Last result (Python 3.11.9, `openai-whisper` not installed): **21 passed**. The tests do not need an API key.
 
 Latency smoke test:
 
@@ -71,9 +71,13 @@ cd frontend
 npm run build
 ```
 
+## Frontend to backend
+
+With `npm run dev`, text chat goes to the backend over `/ws/chat` if it is running when the page loads. Otherwise the in-browser path is used. Production builds, including the live demo, always use the in-browser path unless you turn the flag on.
+
+To override, run `localStorage.setItem('jarvis.backendChat', 'off')` (or `'on'`) in the browser console and reload. The flag is in [flags.ts](frontend/src/lib/flags.ts).
+
 ## Known limitations
 
-- The frontend does not currently connect to the backend. It always uses the in-browser path described above.
-- Gemini chat in the backend is broken: `ai_service.py` reads `settings.GEMINI_MODEL`, which `config.py` does not define. The tests mock this setting.
-- Copying `.env.example` to `backend/.env` stops the backend from starting, because it contains variables that `config.py` rejects.
-- `run.bat` and Docker Compose serve the backend on port 3000, while the Vite dev proxy expects port 8000.
+- Gemini replies have not been tested against the real API; the tests mock it.
+- The page does not reconnect on its own. Reload after starting the backend.

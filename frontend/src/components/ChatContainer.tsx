@@ -17,6 +17,7 @@ import { gatherSystemInfo } from '../lib/systemInfo'
 import { processCommand, type BrainContext } from '../lib/brain'
 import type { ChatMessage } from '../lib/ai'
 import type { Message, WsMessage, VoiceStatus, SystemInfo } from '../types'
+import { backendChatEnabled } from '../lib/flags'
 
 let msgCounter = 0
 const getMsgId = () => `msg-${msgCounter++}-${Date.now()}`
@@ -98,6 +99,9 @@ export default function ChatContainer() {
     return 'idle'
   }, [speech.listening, thinking, speech.speaking])
 
+  const speakRef = useRef(speech.speak)
+  speakRef.current = speech.speak
+
   // WebSocket support (for optional backend server)
   const handleBinaryAudio = useCallback(
     (data: ArrayBuffer) => {
@@ -132,11 +136,18 @@ export default function ChatContainer() {
           ]
         })
         break
-      case 'done':
+      case 'done': {
         setThinking(false)
+        setAiStatus('')
+        const last = messagesRef.current[messagesRef.current.length - 1]
+        if (last?.role === 'jarvis' && !mutedRef.current) {
+          speakRef.current(last.content || last.text || '')
+        }
         break
+      }
       case 'error':
         setThinking(false)
+        setAiStatus('')
         setMessages((prev) => [
           ...prev,
           {
@@ -161,6 +172,19 @@ export default function ChatContainer() {
   )
 
   isConnectedRef.current = isConnected
+
+  // Connect once on mount. If no backend answers, chat stays in the browser.
+  useEffect(() => {
+    if (!backendChatEnabled()) return
+    connect('/ws/chat')
+    return disconnect
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // A dropped connection must not leave the UI stuck on "thinking".
+  useEffect(() => {
+    if (!isConnected) setThinking(false)
+  }, [isConnected])
 
   // Primary turn processor: executes commands, web actions, Wikipedia knowledge, and spoken response
   const processUserTurn = useCallback(
