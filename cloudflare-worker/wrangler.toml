@@ -2,5 +2,11 @@ name = "jarvis-ephemeral-token-proxy"
 main = "src/index.ts"
 compatibility_date = "2026-11-15"
 
+# Browser origins allowed to call this Worker, comma-separated, exact match
+# (for example "https://oxdurgeshxo.github.io"). Empty or "*" allows NO origin.
+# Secrets are NOT set here. Set them with:
+#   npx wrangler secret put GEMINI_API_KEY
+#   npx wrangler secret put TOKEN_ACCESS_KEY
 [vars]
-CORS_ORIGIN = "*"
+CORS_ORIGIN = ""
+RATE_LIMIT_PER_MINUTE = "10"
