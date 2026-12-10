@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     
     # Google Gemini Settings - Upgraded to Gemini 3.8 Live API
     GOOGLE_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.8-flash"  # text chat
     GEMINI_LIVE_MODEL: str = "models/gemini-3.8-flash"
     
     # Audio Specs for Live Bidirectional Duplex Stream
@@ -23,6 +24,6 @@ class Settings(BaseSettings):
     # WebSocket Settings
     WS_MAX_CONNECTIONS: int = 100
     
-    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True)
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True, extra="ignore")
 
 settings = Settings()

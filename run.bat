@@ -95,8 +95,8 @@ echo.
 :: -----------------------------------------------
 :: STEP 7: Start Backend in new window
 :: -----------------------------------------------
-echo  [*] Starting Backend on http://localhost:3000 ...
-start "JARVIS Backend" cmd /k "cd /d "%~dp0backend" && call venv\Scripts\activate.bat && uvicorn app.main:app --reload --port 3000"
+echo  [*] Starting Backend on http://localhost:8000 ...
+start "JARVIS Backend" cmd /k "cd /d "%~dp0backend" && call venv\Scripts\activate.bat && uvicorn app.main:app --reload --port 8000"
 
 echo  [*] Waiting for backend to start...
 timeout /t 5 /nobreak >nul
