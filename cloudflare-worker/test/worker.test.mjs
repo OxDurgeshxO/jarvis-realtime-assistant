@@ -12,6 +12,7 @@ const realFetch = globalThis.fetch;
 let upstreamCalls;
 
 function req(path, { method = "POST", headers = {} } = {}) {
+  headers = { Origin: "https://app.example.com", ...headers };
   return new Request("https://worker.test" + path, { method, headers });
 }
 
@@ -20,7 +21,7 @@ beforeEach(() => {
   upstreamCalls = [];
   globalThis.fetch = async (url, init) => {
     upstreamCalls.push({ url: String(url), init });
-    return new Response("{}", { status: 200 });
+    return new Response(JSON.stringify({ name: "auth_tokens/test-token" }), { status: 200 });
   };
 });
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -51,6 +52,15 @@ test("preflight from allowed origin gets 204 and X-Jarvis-Key in allowed headers
   assert.match(r.headers.get("Access-Control-Allow-Headers"), /X-Jarvis-Key/);
 });
 
+test("token from another or missing origin is 403, even with the right key", async () => {
+  for (const Origin of ["https://evil.test", ""]) {
+    const r = await worker.fetch(req("/api/token", { headers: { Origin, "X-Jarvis-Key": ENV.TOKEN_ACCESS_KEY } }), ENV);
+    assert.equal(r.status, 403);
+    assert.equal(r.headers.get("Access-Control-Allow-Origin"), null);
+  }
+  assert.equal(upstreamCalls.length, 0);
+});
+
 test("token without key is 401 and Gemini is never called", async () => {
   const r = await worker.fetch(req("/api/token"), ENV);
   assert.equal(r.status, 401);
@@ -72,7 +82,11 @@ test("valid key: 200, Gemini key in header and never in the URL", async () => {
   const r = await worker.fetch(req("/api/token", { headers: { "X-Jarvis-Key": ENV.TOKEN_ACCESS_KEY } }), ENV);
   assert.equal(r.status, 200);
   const body = await r.json();
-  assert.equal(body.authorized, true);
+  assert.equal(body.token, "auth_tokens/test-token");
+  assert.match(body.endpoint, /BidiGenerateContentConstrained$/);
+  const sent = JSON.parse(upstreamCalls[0].init.body);
+  assert.equal(sent.uses, 1);
+  assert.equal(sent.bidiGenerateContentSetup.model, "models/gemini-3.8-live");
   assert.equal(upstreamCalls.length, 1);
   assert.ok(!upstreamCalls[0].url.includes(ENV.GEMINI_API_KEY));
   assert.ok(!upstreamCalls[0].url.includes("key="));
@@ -86,6 +100,12 @@ test("upstream error details are not returned", async () => {
   const text = await r.text();
   assert.ok(!text.includes("secret upstream detail"));
   assert.ok(!text.includes(ENV.GEMINI_API_KEY));
+});
+
+test("upstream 200 without a token is 502", async () => {
+  globalThis.fetch = async () => new Response("{}", { status: 200 });
+  const r = await worker.fetch(req("/api/token", { headers: { "X-Jarvis-Key": ENV.TOKEN_ACCESS_KEY } }), ENV);
+  assert.equal(r.status, 502);
 });
 
 test("thrown errors give a generic 500", async () => {
