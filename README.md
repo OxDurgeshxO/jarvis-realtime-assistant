@@ -2,7 +2,7 @@
 
 A voice and text assistant with a sci-fi cockpit UI: a React + TypeScript frontend and a FastAPI backend.
 
-[Live demo](https://oxdurgeshxo.github.io/jarvis-realtime-assistant/) · [Architecture notes](ARCHITECTURE.md) · [MIT License](LICENSE)
+[Live demo](https://jarvis-assistant.durgeshdsinha.workers.dev/) · [Architecture notes](ARCHITECTURE.md) · [MIT License](LICENSE)
 
 ![J.A.R.V.I.S. chat view answering "What is 24 * 18?" with 432](docs/screenshot.png)
 
