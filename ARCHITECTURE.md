@@ -6,9 +6,10 @@ J.A.R.V.I.S. is an ultra-responsive, full-stack voice assistant and cybernetic c
 ---
 
 ## 2. Core Tech Stack
-- **Frontend:** React 18 + Vite + TypeScript + HTML5 Canvas API + Web Audio Analyser
+- **Frontend:** React 19 + Vite + TypeScript + HTML5 Canvas API + Web Audio Analyser
 - **Backend:** Python 3.11 + FastAPI + WebSockets + Uvicorn
-- **AI Intelligence:** Google GenAI SDK (`gemini-2.0-flash`) with J.A.R.V.I.S. persona
+- **AI Intelligence:** Google GenAI SDK, `gemini-3.8-flash` for text chat and `gemini-3.8-live` for the Live API, with the J.A.R.V.I.S. persona
+- **Hosted live voice:** the frontend on Cloudflare Workers gets single-use Live API tokens from the `jarvis-ephemeral-token-proxy` Worker (`cloudflare-worker/`). Owner only, behind a passphrase. See the README.
 - **Speech-To-Text (STT):** OpenAI Whisper (local execution with singleton in-memory caching)
 - **Text-To-Speech (TTS):** Microsoft Edge-TTS neural audio synthesis (`en-US-JennyNeural`)
 - **Containerization:** Docker + Multi-stage Nginx Reverse Proxy + Docker Compose
