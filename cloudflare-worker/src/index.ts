@@ -1,8 +1,10 @@
-// Jarvis ephemeral session proxy (Cloudflare Worker).
+// Jarvis ephemeral token proxy (Cloudflare Worker).
+// Mints single-use Gemini Live API tokens, so the browser never sees the Gemini key.
 //
 // Security model (fail closed):
 // - CORS: only origins listed in CORS_ORIGIN (comma-separated) get CORS headers.
 //   An empty or missing CORS_ORIGIN, or "*", allows no browser origin at all.
+// - /api/token answers 403 unless the Origin header is in that list.
 // - /api/token needs the shared secret TOKEN_ACCESS_KEY in the X-Jarvis-Key header.
 //   If that secret is not set on the Worker, /api/token is refused for everyone.
 // - Per-IP rate limit on /api/token (best effort: counted per Worker isolate).
@@ -16,10 +18,20 @@ export interface Env {
   RATE_LIMIT_PER_MINUTE?: string;
 }
 
-const GEMINI_URL =
-  "https://generativelanguage.googleapis.com/v1alpha/models/gemini-2.0-flash-exp:streamGenerateContent";
+const TOKEN_URL = "https://generativelanguage.googleapis.com/v1beta/auth_tokens";
+// Ephemeral tokens only work on the "Constrained" method: append ?access_token=<token>.
 const LIVE_ENDPOINT =
-  "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent";
+  "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained";
+const LIVE_MODEL = "models/gemini-3.8-live";
+const TOKEN_TTL_MS = 10 * 60_000;
+const UPSTREAM_TIMEOUT_MS = 10_000;
+// Same persona as backend/app/services/live_ai_service.py. With no fieldMask, Gemini takes the whole
+// session setup from the token and ignores the one the browser sends.
+const SYSTEM_INSTRUCTION =
+  "You are J.A.R.V.I.S. (Just A Rather Very Intelligent System), personal AI assistant " +
+  "to the user, whom you address as 'sir' or 'boss'. You speak with calm, intelligent " +
+  "British eloquence, dry wit, and concise helpfulness. Keep replies spoken-word friendly, " +
+  "direct, and concise (usually 1-3 sentences).";
 const DEFAULT_LIMIT = 10;
 const WINDOW_MS = 60_000;
 
@@ -97,6 +109,9 @@ export default {
       if (request.method !== "POST" && request.method !== "GET") {
         return json({ error: "Method not allowed" }, 405, cors);
       }
+      if (!Object.keys(cors).length) {
+        return json({ error: "Origin not allowed" }, 403, cors);
+      }
       if (!env.TOKEN_ACCESS_KEY || !env.GEMINI_API_KEY) {
         return json({ error: "Service not configured" }, 503, cors);
       }
@@ -113,19 +128,30 @@ export default {
       }
 
       try {
-        const upstream = await fetch(GEMINI_URL, {
+        const expireTime = new Date(Date.now() + TOKEN_TTL_MS).toISOString();
+        const upstream = await fetch(TOKEN_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "ping" }] }] }),
+          // The REST field is bidiGenerateContentSetup; the SDK name liveConnectConstraints gets a 400.
+          body: JSON.stringify({
+            uses: 1,
+            expireTime,
+            bidiGenerateContentSetup: {
+              model: LIVE_MODEL,
+              generationConfig: { responseModalities: ["AUDIO"] },
+              systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+            },
+          }),
+          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
         });
         if (!upstream.ok) {
           return json({ error: "Upstream unavailable" }, 502, cors);
         }
-        return json(
-          { authorized: true, expiresInSeconds: 300, issuedAt: Date.now(), endpoint: LIVE_ENDPOINT },
-          200,
-          cors,
-        );
+        const { name } = (await upstream.json()) as { name?: string };
+        if (!name) {
+          return json({ error: "Upstream unavailable" }, 502, cors);
+        }
+        return json({ token: name, expireTime, model: LIVE_MODEL, endpoint: LIVE_ENDPOINT }, 200, cors);
       } catch {
         return json({ error: "Internal error" }, 500, cors);
       }
