@@ -28,3 +28,8 @@ those are public. An Origin header is easy to fake, so this passphrase is what p
 To switch the proxy off, delete either secret: `npx wrangler secret delete TOKEN_ACCESS_KEY`.
 
 Tests: `npm test` (Node 22.18 or newer; no install needed).
+
+## Using it from the site
+
+Open `https://jarvis-assistant.durgeshdsinha.workers.dev/?live`, press **GEMINI LIVE** and enter the
+passphrase. The browser remembers it once it works. Other visitors do not see the button.

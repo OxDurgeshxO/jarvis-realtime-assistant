@@ -139,6 +139,8 @@ export default {
             bidiGenerateContentSetup: {
               model: LIVE_MODEL,
               generationConfig: { responseModalities: ["AUDIO"] },
+              inputAudioTranscription: {},
+              outputAudioTranscription: {},
               systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
             },
           }),

@@ -17,7 +17,9 @@ import { gatherSystemInfo } from '../lib/systemInfo'
 import { processCommand, type BrainContext } from '../lib/brain'
 import type { ChatMessage } from '../lib/ai'
 import type { Message, WsMessage, VoiceStatus, SystemInfo } from '../types'
-import { backendChatEnabled } from '../lib/flags'
+import { backendChatEnabled, liveVoiceEnabled } from '../lib/flags'
+import { useLiveVoice } from '../hooks/useLiveVoice'
+import LiveVoiceButton from './LiveVoiceButton'
 
 let msgCounter = 0
 const getMsgId = () => `msg-${msgCounter++}-${Date.now()}`
@@ -56,9 +58,23 @@ export default function ChatContainer() {
     messagesRef.current = messages
   }, [messages])
 
+  // Gemini Live voice (owner only). Its captions are added to the chat after each turn.
+  const [showLive] = useState(liveVoiceEnabled)
+  const live = useLiveVoice({
+    muted,
+    onTurn: (userText, jarvisText) => {
+      const now = Date.now()
+      const turn = (role: Message['role'], text: string): Message[] =>
+        text ? [{ id: getMsgId(), role, content: text, text, timestamp: now, time: now }] : []
+      setMessages((prev) => [...prev, ...turn('user', userText), ...turn('jarvis', jarvisText)])
+    },
+  })
+  const liveActive = live.status !== null
+
+  // Typed replies stay silent during a live session, so two voices never overlap.
   useEffect(() => {
-    mutedRef.current = muted
-  }, [muted])
+    mutedRef.current = muted || liveActive
+  }, [muted, liveActive])
 
   useEffect(() => {
     systemRef.current = system
@@ -93,11 +109,12 @@ export default function ChatContainer() {
 
   // Determine current Voice/Reactor Status
   const voiceStatus: VoiceStatus = useMemo(() => {
+    if (live.status) return live.status
     if (speech.listening) return 'listening'
     if (thinking) return 'thinking'
     if (speech.speaking) return 'speaking'
     return 'idle'
-  }, [speech.listening, thinking, speech.speaking])
+  }, [live.status, speech.listening, thinking, speech.speaking])
 
   const speakRef = useRef(speech.speak)
   speakRef.current = speech.speak
@@ -306,8 +323,23 @@ export default function ChatContainer() {
 
   processRef.current = processUserTurn
 
+  const startLive = (passphrase: string) => {
+    speech.cancelSpeak()
+    if (wakeMode) {
+      speech.stopWakeMode()
+      setWakeMode(false)
+    } else if (speech.listening) {
+      speech.stopListening()
+    }
+    live.start(passphrase)
+  }
+
   // Toggle voice recognition
   const handleVoiceToggle = useCallback(() => {
+    if (liveActive) {
+      live.stop()
+      return
+    }
     if (speech.listening) {
       if (wakeMode) {
         speech.stopWakeMode()
@@ -322,7 +354,7 @@ export default function ChatContainer() {
         speech.listen()
       }
     }
-  }, [speech, wakeMode])
+  }, [speech, wakeMode, liveActive, live])
 
   // Toggle wake word hands-free mode
   const handleWakeToggle = useCallback(() => {
@@ -356,9 +388,14 @@ export default function ChatContainer() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          {showLive && (
+            <LiveVoiceButton active={liveActive} error={live.error} onStart={startLive} onStop={live.stop} />
+          )}
+
           {/* Wake word toggle */}
           <button
             onClick={handleWakeToggle}
+            disabled={liveActive}
             title={wakeMode ? 'Wake word active (Say "Jarvis")' : 'Wake word inactive'}
             className={`flex items-center gap-1 px-2.5 py-1 rounded border text-[10px] font-mono tracking-wider transition ${
               wakeMode
