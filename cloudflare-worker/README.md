@@ -32,4 +32,4 @@ Tests: `npm test` (Node 22.18 or newer; no install needed).
 ## Using it from the site
 
 Open `https://jarvis-assistant.durgeshdsinha.workers.dev/?live`, press **GEMINI LIVE** and enter the
-passphrase. The browser remembers it once it works. Other visitors do not see the button.
+passphrase. It is kept in memory only, so a reload asks again. Other visitors do not see the button.

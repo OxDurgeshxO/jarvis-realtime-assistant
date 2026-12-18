@@ -323,7 +323,7 @@ export default function ChatContainer() {
 
   processRef.current = processUserTurn
 
-  const startLive = (passphrase: string) => {
+  const startLive = (passphrase?: string) => {
     speech.cancelSpeak()
     if (wakeMode) {
       speech.stopWakeMode()
@@ -389,7 +389,13 @@ export default function ChatContainer() {
 
         <div className="flex items-center gap-2 sm:gap-3">
           {showLive && (
-            <LiveVoiceButton active={liveActive} error={live.error} onStart={startLive} onStop={live.stop} />
+            <LiveVoiceButton
+              active={liveActive}
+              error={live.error}
+              needsPassphrase={live.needsPassphrase}
+              onStart={startLive}
+              onStop={live.stop}
+            />
           )}
 
           {/* Wake word toggle */}

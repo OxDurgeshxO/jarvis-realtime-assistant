@@ -1,21 +1,20 @@
 import { useRef, type FormEvent } from 'react'
-import { liveVoicePassphrase } from '../lib/flags'
 
 interface Props {
   active: boolean
   error: string
-  onStart: (passphrase: string) => void
+  needsPassphrase: boolean
+  onStart: (passphrase?: string) => void
   onStop: () => void
 }
 
-export default function LiveVoiceButton({ active, error, onStart, onStop }: Props) {
+export default function LiveVoiceButton({ active, error, needsPassphrase, onStart, onStop }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
 
   const handleClick = () => {
-    const saved = liveVoicePassphrase.get()
     if (active) onStop()
-    else if (saved) onStart(saved)
-    else dialogRef.current?.showModal()
+    else if (needsPassphrase) dialogRef.current?.showModal()
+    else onStart()
   }
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -66,7 +65,7 @@ export default function LiveVoiceButton({ active, error, onStart, onStop }: Prop
               className="rounded border border-cyan-400/40 bg-slate-900 px-2 py-1.5 text-sm"
             />
           </label>
-          <p className="text-xs text-cyan-100/80">It is saved in this browser only.</p>
+          <p className="text-xs text-cyan-100/80">It is kept until you close or reload this page.</p>
           <div className="flex justify-end gap-2 text-xs">
             <button type="button" onClick={() => dialogRef.current?.close()} className="px-3 py-1.5">
               Cancel
