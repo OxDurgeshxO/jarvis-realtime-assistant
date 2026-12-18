@@ -29,4 +29,4 @@ Thumbs.db
 
 # Docker
 .env
-salvaged_archive/
+salvaged_archive/.wrangler/
