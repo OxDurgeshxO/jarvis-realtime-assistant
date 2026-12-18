@@ -1,4 +1,4 @@
-name: CI & Deploy Frontend to GitHub Pages
+name: CI
 
 on:
   push:
@@ -11,12 +11,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
 
 jobs:
   test-backend:
@@ -44,13 +38,9 @@ jobs:
         run: |
           PYTHONPATH=backend:backend/app:backend/app/services pytest backend/tests/ -v
 
-  deploy:
-    name: Build & Deploy Frontend
+  build-frontend:
+    name: Build Frontend
     needs: test-backend
-    if: github.ref == 'refs/heads/main'
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -68,15 +58,3 @@ jobs:
 
       - name: Build frontend
         run: cd frontend && npm run build
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v6
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: frontend/dist
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
