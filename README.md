@@ -14,6 +14,7 @@ A voice and text assistant with a sci-fi cockpit UI: a React + TypeScript fronte
 - Answers simple commands such as arithmetic in the browser.
 - Looks up factual questions on Wikipedia and sends open questions to the free `text.pollinations.ai` service. The Pollinations requests include device details (platform, CPU, GPU, battery and similar) as context.
 - Cockpit view with an animated arc reactor, device information and a live FPS panel.
+- Owner-only Gemini Live voice at `?live`, through a Cloudflare token proxy. See [Gemini Live voice](#gemini-live-voice-owner-only).
 
 **Backend** (FastAPI):
 
@@ -70,6 +71,19 @@ Frontend type check and production build:
 cd frontend
 npm run build
 ```
+
+## Gemini Live voice (owner only)
+
+The live site has a real-time voice mode built on the Gemini Live API (`gemini-3.8-live`). It's only for the owner, and other visitors keep the Web Speech voice.
+
+1. Open https://jarvis-assistant.durgeshdsinha.workers.dev/?live. The **GEMINI LIVE** button only appears with `?live`.
+2. Press **GEMINI LIVE**, enter the passphrase and allow the microphone. Sessions last up to 10 minutes. Press **END LIVE** to stop.
+
+How it works: the browser asks the [`jarvis-ephemeral-token-proxy`](cloudflare-worker/README.md) Worker for a single-use token, sending the passphrase in the `X-Jarvis-Key` header. Then it opens the Live WebSocket directly. The Gemini key stays in the Worker. The passphrase is kept in memory only, so after a reload you enter it again.
+
+- **Secrets** on the Worker (set with `npx wrangler secret put <NAME> --name jarvis-ephemeral-token-proxy`): `GEMINI_API_KEY` and `TOKEN_ACCESS_KEY`.
+- **Turn it off:** delete `TOKEN_ACCESS_KEY`. New sessions are refused without redeploying the site.
+- **Deploying the proxy:** merging to `main` deploys only the frontend. After changing `cloudflare-worker/`, run `npx wrangler deploy` there.
 
 ## Frontend to backend
 

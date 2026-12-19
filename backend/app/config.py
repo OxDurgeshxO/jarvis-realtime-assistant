@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     # Google Gemini Settings - Upgraded to Gemini 3.8 Live API
     GOOGLE_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.8-flash"  # text chat
-    GEMINI_LIVE_MODEL: str = "models/gemini-3.8-flash"
+    GEMINI_LIVE_MODEL: str = "models/gemini-3.8-live"  # Live API GA model
     
     # Audio Specs for Live Bidirectional Duplex Stream
     AUDIO_SAMPLE_RATE: int = 16000  # 16kHz PCM

@@ -20,7 +20,7 @@ async def test_get_chat_response_missing_key_raises():
 async def test_get_chat_response_success():
     with patch("app.services.ai_service.settings") as mock_settings:
         mock_settings.GOOGLE_API_KEY = "dummy_key"
-        mock_settings.GEMINI_MODEL = "gemini-2.0-flash"
+        mock_settings.GEMINI_MODEL = "gemini-3.8-flash"
         
         with patch("app.services.ai_service.genai.Client") as mock_client_cls:
             mock_client = MagicMock()
@@ -40,7 +40,7 @@ async def test_get_chat_response_success():
 async def test_stream_chat_response_success():
     with patch("app.services.ai_service.settings") as mock_settings:
         mock_settings.GOOGLE_API_KEY = "dummy_key"
-        mock_settings.GEMINI_MODEL = "gemini-2.0-flash"
+        mock_settings.GEMINI_MODEL = "gemini-3.8-flash"
         
         with patch("app.services.ai_service.genai.Client") as mock_client_cls:
             mock_client = MagicMock()

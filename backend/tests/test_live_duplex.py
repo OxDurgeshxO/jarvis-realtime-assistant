@@ -17,5 +17,5 @@ def test_live_duplex_structure():
     
     service = JarvisLiveDuplexService(api_key="TEST_KEY")
     assert service.client is not None
-    assert settings.GEMINI_LIVE_MODEL == "models/gemini-3.8-flash"
+    assert settings.GEMINI_LIVE_MODEL == "models/gemini-3.8-live"
     assert settings.AUDIO_SAMPLE_RATE == 16000
