@@ -32,6 +32,12 @@ jobs:
           pip install -r backend/requirements.txt
           pip install -r backend/requirements-dev.txt
 
+      # Bug-catching rules only (syntax errors, undefined names); style rules are off.
+      - name: Lint with Ruff
+        run: |
+          pip install ruff==0.17.8
+          ruff check backend --select E9,F --ignore F401,F541,F841
+
       - name: Run Pytest
         env:
           GEMINI_API_KEY: "test-ci-key-placeholder"
