@@ -137,3 +137,12 @@ body {
 .animate-sweep {
   animation: sweep 2.4s ease-in-out infinite;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

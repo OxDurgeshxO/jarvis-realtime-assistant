@@ -42,10 +42,10 @@
 
   <!-- Header & Title -->
   <text x="600" y="90" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="900" font-size="44" fill="url(#cyanText)" letter-spacing="4" filter="url(#neonGlow)">
-    J.A.R.V.I.S. REALTIME AI COCKPIT
+    J.A.R.V.I.S. AI COCKPIT
   </text>
   <text x="600" y="125" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="400" font-size="18" fill="#88A0C0" letter-spacing="2">
-    SUB-200ms FULL-DUPLEX BIDIRECTIONAL MULTIMODAL ASSISTANT
+    VOICE AND TEXT ASSISTANT IN THE BROWSER
   </text>
 
   <!-- Center Glowing Arc Reactor -->
@@ -78,39 +78,39 @@
   <!-- Telemetry Left Module -->
   <g transform="translate(140, 230)">
     <rect width="240" height="180" rx="12" fill="#071326" stroke="#1A3358" stroke-width="1.5"/>
-    <text x="20" y="35" font-family="monospace" font-size="14" fill="#00F0FF" font-weight="bold">TELEMETRY STATS</text>
+    <text x="20" y="35" font-family="monospace" font-size="14" fill="#00F0FF" font-weight="bold">IN THE BROWSER</text>
     <line x1="20" y1="48" x2="220" y2="48" stroke="#1A3358" stroke-width="1"/>
     
-    <text x="20" y="78" font-family="monospace" font-size="12" fill="#88A0C0">ROUNDTRIP LATENCY:</text>
-    <text x="220" y="78" text-anchor="end" font-family="monospace" font-size="13" fill="#00FF66" font-weight="bold">&lt; 142ms</text>
+    <text x="20" y="78" font-family="monospace" font-size="12" fill="#88A0C0">VOICE INPUT:</text>
+    <text x="220" y="78" text-anchor="end" font-family="monospace" font-size="13" fill="#00FF66" font-weight="bold">Web Speech</text>
 
-    <text x="20" y="108" font-family="monospace" font-size="12" fill="#88A0C0">AUDIO CAPTURE:</text>
-    <text x="220" y="108" text-anchor="end" font-family="monospace" font-size="13" fill="#00F0FF">16kHz PCM</text>
+    <text x="20" y="108" font-family="monospace" font-size="12" fill="#88A0C0">SPOKEN REPLIES:</text>
+    <text x="220" y="108" text-anchor="end" font-family="monospace" font-size="13" fill="#00F0FF">Web Speech</text>
 
-    <text x="20" y="138" font-family="monospace" font-size="12" fill="#88A0C0">FPS RENDERING:</text>
-    <text x="220" y="138" text-anchor="end" font-family="monospace" font-size="13" fill="#00FF66">60.0 FPS</text>
+    <text x="20" y="138" font-family="monospace" font-size="12" fill="#88A0C0">COMMANDS:</text>
+    <text x="220" y="138" text-anchor="end" font-family="monospace" font-size="13" fill="#00FF66">Local</text>
 
-    <text x="20" y="165" font-family="monospace" font-size="12" fill="#88A0C0">VAD INTERRUPT:</text>
-    <text x="220" y="165" text-anchor="end" font-family="monospace" font-size="13" fill="#FFB703" font-weight="bold">ACTIVE</text>
+    <text x="20" y="165" font-family="monospace" font-size="12" fill="#88A0C0">DEVICE PANEL:</text>
+    <text x="220" y="165" text-anchor="end" font-family="monospace" font-size="13" fill="#FFB703" font-weight="bold">Live</text>
   </g>
 
   <!-- Pipeline Right Module -->
   <g transform="translate(820, 230)">
     <rect width="240" height="180" rx="12" fill="#071326" stroke="#1A3358" stroke-width="1.5"/>
-    <text x="20" y="35" font-family="monospace" font-size="14" fill="#00F0FF" font-weight="bold">PIPELINE CORE</text>
+    <text x="20" y="35" font-family="monospace" font-size="14" fill="#00F0FF" font-weight="bold">ONLINE</text>
     <line x1="20" y1="48" x2="220" y2="48" stroke="#1A3358" stroke-width="1"/>
     
-    <text x="20" y="78" font-family="monospace" font-size="12" fill="#88A0C0">LLM REASONING:</text>
-    <text x="220" y="78" text-anchor="end" font-family="monospace" font-size="13" fill="#00F0FF">Gemini 2.0</text>
+    <text x="20" y="78" font-family="monospace" font-size="12" fill="#88A0C0">OPEN QUESTIONS:</text>
+    <text x="220" y="78" text-anchor="end" font-family="monospace" font-size="13" fill="#00F0FF">Pollinations</text>
 
-    <text x="20" y="108" font-family="monospace" font-size="12" fill="#88A0C0">VOICE SYNTHESIS:</text>
-    <text x="220" y="108" text-anchor="end" font-family="monospace" font-size="13" fill="#00F0FF">Edge-TTS Neural</text>
+    <text x="20" y="108" font-family="monospace" font-size="12" fill="#88A0C0">FACTS:</text>
+    <text x="220" y="108" text-anchor="end" font-family="monospace" font-size="13" fill="#00F0FF">Wikipedia</text>
 
-    <text x="20" y="138" font-family="monospace" font-size="12" fill="#88A0C0">TRANSCRIPTION:</text>
-    <text x="220" y="138" text-anchor="end" font-family="monospace" font-size="13" fill="#00F0FF">Whisper STT</text>
+    <text x="20" y="138" font-family="monospace" font-size="12" fill="#88A0C0">OWNER VOICE:</text>
+    <text x="220" y="138" text-anchor="end" font-family="monospace" font-size="13" fill="#00F0FF">Gemini Live</text>
 
-    <text x="20" y="165" font-family="monospace" font-size="12" fill="#88A0C0">PROTOCOL:</text>
-    <text x="220" y="165" text-anchor="end" font-family="monospace" font-size="13" fill="#FFB703">WebSocket Duplex</text>
+    <text x="20" y="165" font-family="monospace" font-size="12" fill="#88A0C0">HOSTING:</text>
+    <text x="220" y="165" text-anchor="end" font-family="monospace" font-size="13" fill="#FFB703">Cloudflare</text>
   </g>
 
   <!-- Audio Waveform Visualizer at Bottom -->
@@ -122,7 +122,7 @@
   <!-- Footer Tags -->
   <g transform="translate(600, 575)" text-anchor="middle">
     <text font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="14" fill="#507090" letter-spacing="1">
-      FASTAPI • WEBSOCKETS • AUDIOWORKLET • GEMINI LIVE API • REACT 18 • DOCKER
+      REACT 19 • TYPESCRIPT • WEB SPEECH API • CLOUDFLARE WORKERS
     </text>
   </g>
 </svg>

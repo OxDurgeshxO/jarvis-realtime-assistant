@@ -10,11 +10,12 @@ export default function MessageList({ messages, isStreaming }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    bottomRef.current?.scrollIntoView({ behavior: still ? 'auto' : 'smooth' })
   }, [messages])
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+    <div role="log" aria-label="Conversation" className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
       {messages.map((msg) => (
         <div
           key={msg.id}
@@ -52,7 +53,8 @@ export default function MessageList({ messages, isStreaming }: Props) {
       {isStreaming && (
         <div className="flex justify-start">
           <div className="bg-[var(--jarvis-surface)] rounded-2xl rounded-bl-md px-4 py-3">
-            <span className="flex gap-1">
+            <span className="sr-only">Jarvis is thinking</span>
+            <span aria-hidden="true" className="flex gap-1">
               <span className="w-2 h-2 bg-[var(--jarvis-text-secondary)] rounded-full animate-bounce [animation-delay:0ms]" />
               <span className="w-2 h-2 bg-[var(--jarvis-text-secondary)] rounded-full animate-bounce [animation-delay:150ms]" />
               <span className="w-2 h-2 bg-[var(--jarvis-text-secondary)] rounded-full animate-bounce [animation-delay:300ms]" />

@@ -12,7 +12,7 @@ A voice and text assistant with a sci-fi cockpit UI: a React + TypeScript fronte
 
 - Text chat, plus voice input and spoken replies through the browser's Web Speech API.
 - Answers simple commands such as arithmetic in the browser.
-- Looks up factual questions on Wikipedia and sends open questions to the free `text.pollinations.ai` service. The Pollinations requests include device details (platform, CPU, GPU, battery and similar) as context.
+- Looks up factual questions on Wikipedia and sends open questions, with recent chat, to the free `text.pollinations.ai` service. Device details (platform, CPU, GPU, battery and similar) are included only when the question is about the device.
 - Cockpit view with an animated arc reactor, device information and a live FPS panel.
 - Owner-only Gemini Live voice at `?live`, through a Cloudflare token proxy. See [Gemini Live voice](#gemini-live-voice-owner-only).
 
@@ -55,7 +55,7 @@ pip install -r requirements-dev.txt
 python -m pytest -v
 ```
 
-Last result (Python 3.11.9, `openai-whisper` not installed): **21 passed**. The tests do not need an API key.
+CI runs these on every pull request. The tests do not need an API key.
 
 Latency smoke test:
 
@@ -65,10 +65,11 @@ python -m pytest tests/test_latency_smoke.py -v
 
 It calls `/health` 50 times in-process and fails if the 95th percentile exceeds 250 ms. It guards against slowdowns in the HTTP layer only. It does **not** measure end-to-end voice latency.
 
-Frontend type check and production build:
+Frontend tests, type check and production build:
 
 ```bash
 cd frontend
+npm test
 npm run build
 ```
 
@@ -93,5 +94,6 @@ To override, run `localStorage.setItem('jarvis.backendChat', 'off')` (or `'on'`)
 
 ## Known limitations
 
+- `/ws/live-duplex` does not connect yet. Live voice on the site uses the token Worker instead.
 - Gemini replies have not been tested against the real API; the tests mock it.
 - The page does not reconnect on its own. Reload after starting the backend.

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { startCanvasLoop } from "@/lib/visibleLoop";
 
 export type ReactorMode = "idle" | "listening" | "speaking" | "thinking";
 
@@ -18,11 +19,12 @@ const COLORS: Record<ReactorMode, { core: string; ring: string; glow: string }> 
 export default function ArcReactor({ mode, levelRef, size = 280 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const modeRef = useRef(mode);
-  const rafRef = useRef<number>(0);
+  const redrawRef = useRef(() => {});
   const tRef = useRef(0);
 
   useEffect(() => {
     modeRef.current = mode;
+    redrawRef.current();
   }, [mode]);
 
   useEffect(() => {
@@ -41,8 +43,8 @@ export default function ArcReactor({ mode, levelRef, size = 280 }: Props) {
     const cx = size / 2;
     const cy = size / 2;
 
-    const draw = () => {
-      tRef.current += 0.016;
+    const draw = (seconds: number) => {
+      tRef.current += seconds;
       const t = tRef.current;
       const m = modeRef.current;
       const col = COLORS[m];
@@ -158,12 +160,11 @@ export default function ArcReactor({ mode, levelRef, size = 280 }: Props) {
       ctx.arc(cx, cy, 4 + level * 5, 0, Math.PI * 2);
       ctx.fill();
       ctx.shadowBlur = 0;
-
-      rafRef.current = requestAnimationFrame(draw);
     };
 
-    rafRef.current = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(rafRef.current);
+    const loop = startCanvasLoop(canvas, draw, () => modeRef.current === "idle");
+    redrawRef.current = loop.redraw;
+    return loop.stop;
   }, [size, levelRef]);
 
   return (

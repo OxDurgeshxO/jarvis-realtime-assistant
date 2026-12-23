@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { PerfSnapshot } from "@/types";
-
-interface MemoryInfo {
-  usedJSHeapSize: number;
-  totalJSHeapSize: number;
-  jsHeapSizeLimit: number;
-}
+import { perfSnapshot } from "@/lib/performance";
+import { runWhileVisible } from "@/lib/visibleLoop";
 
 const HISTORY = 80;
 
-export function usePerformance() {
+/** Live frame rate. Measures only while the element behind `ref` is visible. */
+export function usePerformance(ref: React.RefObject<Element | null>) {
   const [snapshot, setSnapshot] = useState<PerfSnapshot>({
     fps: 60,
     msPerFrame: 16.7,
@@ -28,6 +25,7 @@ export function usePerformance() {
   const histRef = useRef<number[]>([]);
 
   useEffect(() => {
+    if (!ref.current) return;
     let raf = 0;
 
     const tick = () => {
@@ -37,8 +35,6 @@ export function usePerformance() {
       framesRef.current += 1;
       // Exponential smoothing of instantaneous frame time.
       msRef.current = msRef.current * 0.9 + Math.min(delta, 200) * 0.1;
-
-      const mem = (performance as unknown as { memory?: MemoryInfo }).memory;
 
       if (now - lastSampleRef.current >= 200) {
         const elapsed = (now - lastSampleRef.current) / 1000;
@@ -51,23 +47,20 @@ export function usePerformance() {
         hist.push(Math.round(fpsRef.current));
         if (hist.length > HISTORY) hist.shift();
 
-        setSnapshot({
-          fps: fpsRef.current,
-          msPerFrame: msRef.current,
-          memoryUsedMB: mem ? mem.usedJSHeapSize / 1048576 : 0,
-          memoryTotalMB: mem ? mem.totalJSHeapSize / 1048576 : 0,
-          jsHeapLimitMB: mem ? mem.jsHeapSizeLimit / 1048576 : 0,
-          memorySupported: !!mem,
-        });
+        setSnapshot(perfSnapshot(fpsRef.current, msRef.current));
         setHistory([...hist]);
       }
 
       raf = requestAnimationFrame(tick);
     };
 
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, []);
+    return runWhileVisible(ref.current, () => {
+      framesRef.current = 0;
+      lastSampleRef.current = lastFrameRef.current = performance.now();
+      raf = requestAnimationFrame(tick);
+      return () => cancelAnimationFrame(raf);
+    });
+  }, [ref]);
 
   return { snapshot, history };
 }

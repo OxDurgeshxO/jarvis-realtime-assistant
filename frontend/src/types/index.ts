@@ -15,6 +15,8 @@ export interface Message {
   timestamp?: number
   time?: number
   link?: { url: string; label: string }
+  /** Contains details about the visitor's device, so it is not sent to the AI with unrelated questions. */
+  device?: boolean
 }
 
 export interface WsMessage {
@@ -107,4 +109,4 @@ export interface PerfSnapshot {
   memoryTotalMB: number
   jsHeapLimitMB: number
   memorySupported: boolean
-}
+}

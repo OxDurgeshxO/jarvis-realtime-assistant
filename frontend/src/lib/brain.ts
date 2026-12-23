@@ -4,7 +4,6 @@ import { formatNumber, tryCalculate } from "@/lib/math";
 import {
   aiAvailable,
   askAgent,
-  askAgentSimple,
   buildSystemPrompt,
   fetchKnowledge,
   type ChatMessage,
@@ -13,13 +12,16 @@ import {
 export interface BrainContext {
   system: SystemInfo | null;
   performance: PerfSnapshot | null;
-  history: ChatMessage[]; // prior conversation for memory
+  /** Prior conversation for memory. `device` marks replies that contain device details. */
+  history: (ChatMessage & { device?: boolean })[];
   aiEnabled: boolean;
 }
 
 /** `action` opens a new tab, so set it only for explicit commands. A `url` alone is shown as a link. */
 export interface BrainResult extends JarvisResponse {
   source?: "tool" | "knowledge" | "ai" | "fallback";
+  /** The text contains details about the visitor's device. */
+  device?: boolean;
 }
 
 const SITES: Record<string, { name: string; url: string }> = {
@@ -40,8 +42,74 @@ const SITES: Record<string, { name: string; url: string }> = {
   instagram: { name: "Instagram", url: "https://www.instagram.com" },
 };
 
-function includes(text: string, ...keys: string[]): boolean {
-  return keys.some((k) => text.includes(k));
+const DEVICE = "(?:system|device|computer|laptop|pc|machine|hardware)";
+const REPORT = "(?:report|analysis|status|diagnostics?|scan|check|specs?|info|information)";
+const FRAMES = "(?:performance(?: report)?|fps|frame ?rate)";
+const BATTERY = "(?:battery|charge) ?(?:level|status|percentage|life|health|report)?";
+
+/** Built-in commands. Each pattern must match the whole message, so ordinary questions fall through to the AI. */
+const COMMANDS = {
+  greeting: /^(?:hello|hi|hey|good (?:morning|afternoon|evening)|wake up|(?:are )?you up)(?: there)?$/,
+  identity: /^(?:(?:who|what) are you|(?:what is )?your name|introduce yourself)$/,
+  creator: /^(?:who (?:made|created|built) you|who is your (?:creator|maker))$/,
+  time: /^(?:(?:do you know |tell me )?what time (?:is it|it is)|(?:(?:what is|tell me) )?(?:the )?(?:current )?time)(?: now| right now)?$/,
+  date: /^(?:what day (?:of the week )?(?:is it|is today)|what (?:date is it|is today)|(?:(?:what is|tell me) )?(?:the |today's |the current )date)(?: today)?$/,
+  system: new RegExp(
+    `^(?:(?:run|do|give me|show(?: me)?|perform|start) )?(?:a |the |my )?(?:full )?(?:${DEVICE} ${REPORT}|diagnostics?|specs?|report)$|` +
+      `^(?:analy[sz]e|scan|check|describe|diagnose|show(?: me)?|tell me about|what (?:is|are)) (?:my|this) (?:${DEVICE}(?: ${REPORT})?|specs?)$`
+  ),
+  performance: new RegExp(
+    `^(?:(?:show(?: me)?|check|give me) )?(?:my |the |your |current |live )*${FRAMES}$|` +
+      `^(?:what|how) is (?:my |the |your |current |live )+${FRAMES}(?: now| right now)?$|` +
+      `^(?:how is it running|(?:is it|is this|are you) (?:running )?(?:fast|slow|laggy|smooth|smoothly))$`
+  ),
+  battery: new RegExp(
+    `^(?:(?:show(?: me)?|check) )?(?:my |the )?${BATTERY}$|^(?:what|how) is my ${BATTERY}$|` +
+      `^how much (?:battery|charge) (?:do i have(?: left)?|is left)$`
+  ),
+  joke: /^(?:(?:tell|give)(?: me| us)? )?(?:an? |another |one more )?(?:(?:good|funny|random|dad) )*jokes?$|^make me laugh$|^(?:say|tell me) something funny$/,
+  fact: /^(?:(?:tell|give)(?: me| us)? )?(?:an? |another |one more |some )?(?:(?:fun|random|interesting) )+facts?$|^tell me something(?: interesting| new)?$/,
+  thanks: /^(?:thanks|thank you|(?:i )?appreciate it)(?: (?:so much|very much|a lot|again|for (?:that|your help|the help)))*$/,
+  farewell: /^(?:goodbye|bye|bye bye|shut ?down|power off|good ?night|go to sleep)$/,
+  mood: /^how (?:are you(?: doing| feeling)?|do you feel)(?: today)?$/,
+  help: /^(?:help(?: me)?|commands|(?:show|list)(?: me)? (?:the |your |all )*commands|what (?:can|do) you do|how can you help(?: me)?)$/,
+};
+
+/** Drops "Hey Jarvis", "please" and similar, so only the request is left. */
+function stripFiller(raw: string): string {
+  return raw
+    .replace(/\u2019/g, "'")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[?.!\s]+$/, "")
+    .replace(/^(?:(?:hey|hi|hello|ok|okay)[\s,]+)?jarvis\b[\s,]*/i, "")
+    .replace(/^(?:please |(?:can|could|would|will) you )+/i, "")
+    .replace(/,? please$/i, "");
+}
+
+/** Lower-case form that COMMANDS is matched against. */
+function commandText(raw: string): string {
+  return stripFiller(raw)
+    .toLowerCase()
+    .replace(/,? (?:sir|jarvis)$/, "")
+    .replace(/\b(what|who|how)'s\b/g, "$1 is");
+}
+
+/** True when a question is about the visitor's own device. Only then are device details sent to the AI. */
+export function isAboutDevice(raw: string): boolean {
+  const text = commandText(raw);
+  return (
+    COMMANDS.system.test(text) ||
+    needsPerformance(text) ||
+    COMMANDS.battery.test(text) ||
+    /\b(?:my|this) (?:[a-z]+ )?(?:device|computer|laptop|pc|machine|phone|tablet|browser|battery|cpu|processor|ram|gpu|graphics card|hardware|specs?|operating system|screen (?:size|resolution))\b/.test(text) ||
+    /\b(?:battery|ram|memory|cpu|processor|cores|gpu|graphics card|browser|operating system|os|screen|laptop|computer|device)\b.*\b(?:do i have|am i (?:using|running|on)|is this)\b/.test(text)
+  );
+}
+
+/** True when the reply needs a frame rate reading. */
+export function needsPerformance(raw: string): boolean {
+  return COMMANDS.performance.test(commandText(raw));
 }
 
 function greeting(): string {
@@ -105,39 +173,23 @@ function isFactualQuestion(text: string): boolean {
  * agent can escalate to the AI brain.
  */
 function matchTool(raw: string, ctx: BrainContext): BrainResult | null {
-  const text = raw.toLowerCase().trim();
+  const request = stripFiller(raw);
+  const text = commandText(raw);
   const sys = ctx.system;
   const perf = ctx.performance;
 
-  if (!text) return { text: "I did not catch that, sir. Could you repeat?", source: "tool" };
+  if (!raw.trim()) return { text: "I did not catch that, sir. Could you repeat?", source: "tool" };
 
-  // --- Greetings ---
-  if (
-    includes(
-      text,
-      "hello",
-      "hey jarvis",
-      "hi jarvis",
-      "good morning",
-      "good afternoon",
-      "good evening",
-      "jarvis you up",
-      "wake up"
-    ) &&
-    !includes(text, "how")
-  ) {
-    return { text: greeting(), source: "tool" };
-  }
+  if (!text || COMMANDS.greeting.test(text)) return { text: greeting(), source: "tool" };
 
-  // --- Identity ---
-  if (includes(text, "who are you", "what are you", "your name", "what's your name")) {
+  if (COMMANDS.identity.test(text)) {
     return {
       source: "tool",
       text:
-        "I am JARVIS — Just A Rather Very Intelligent System. A voice and system assistant running entirely in your browser, sir.",
+        "I am JARVIS — Just A Rather Very Intelligent System. I handle simple commands in your browser and send open questions to Pollinations AI, sir.",
     };
   }
-  if (includes(text, "who made you", "who created you", "who built you", "your creator")) {
+  if (COMMANDS.creator.test(text)) {
     return {
       source: "tool",
       text:
@@ -145,14 +197,11 @@ function matchTool(raw: string, ctx: BrainContext): BrainResult | null {
     };
   }
 
-  // --- Time & Date ---
-  if (includes(text, "what time", "current time", "the time", "time now", "what's the time")) {
+  if (COMMANDS.time.test(text)) {
     const now = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
     return { text: `It is currently ${now}, sir.`, source: "tool" };
   }
-  if (
-    includes(text, "what day", "today's date", "the date", "what's the date", "what is the date", "what date")
-  ) {
+  if (COMMANDS.date.test(text)) {
     const now = new Date().toLocaleDateString("en-US", {
       weekday: "long",
       year: "numeric",
@@ -162,91 +211,51 @@ function matchTool(raw: string, ctx: BrainContext): BrainResult | null {
     return { text: `Today is ${now}.`, source: "tool" };
   }
 
-  // --- System analysis ---
-  if (
-    includes(
-      text,
-      "system report",
-      "system analysis",
-      "analyse",
-      "analyze",
-      "diagnostics",
-      "run diagnostic",
-      "spec",
-      "specs",
-      "my laptop",
-      "my computer",
-      "my system",
-      "system status",
-      "full report",
-      "what are my"
-    )
-  ) {
+  if (COMMANDS.system.test(text)) {
     if (!sys) return { text: "Still initialising my sensors. One moment, sir.", source: "tool" };
-    return { text: systemReport(sys), source: "tool" };
+    return { text: systemReport(sys), source: "tool", device: true };
   }
-
-  // --- Performance ---
-  if (
-    includes(
-      text,
-      "performance",
-      "fps",
-      "frame rate",
-      "how fast",
-      "is it fast",
-      "how is it running",
-      "laggy",
-      "smooth"
-    )
-  ) {
+  if (COMMANDS.performance.test(text)) {
     if (!perf) return { text: "Performance sensors are still warming up, sir.", source: "tool" };
-    return { text: perfReport(sys, perf), source: "tool" };
+    return { text: perfReport(sys, perf), source: "tool", device: true };
   }
-
-  // --- Battery ---
-  if (includes(text, "battery", "charge level", "how much battery")) {
+  if (COMMANDS.battery.test(text)) {
     if (!sys) return { text: "Battery telemetry is still loading.", source: "tool" };
-    return { text: batteryReport(sys), source: "tool" };
+    return { text: batteryReport(sys), source: "tool", device: true };
   }
 
-  // --- Jokes / fun ---
-  if (includes(text, "joke", "make me laugh", "funny")) {
-    return { text: randomJoke(), source: "tool" };
-  }
-  if (includes(text, "fun fact", "random fact", "tell me something", "interesting")) {
-    return { text: randomFact(), source: "tool" };
+  if (COMMANDS.joke.test(text)) return { text: randomJoke(), source: "tool" };
+  if (COMMANDS.fact.test(text)) return { text: randomFact(), source: "tool" };
+
+  // --- Math --- only when nothing but the sum is left, so "covid-19" or "in 2019-2020" is not a sum.
+  const sum = text
+    .replace(/^(?:what is|what does|calculate|compute|solve|how much is) /, "")
+    .replace(/(?: equals?(?: to)?| ?=)$/, "");
+  if (/^(?:[\d\s.,+\-*/()x]|plus|minus|times|multiplied by|divided by|over)+$/.test(sum)) {
+    const math = tryCalculate(sum);
+    if (math !== null) return { text: `That would be ${formatNumber(math)}, sir.`, source: "tool" };
   }
 
-  // --- Math ---
-  const math = tryCalculate(text);
-  if (math !== null && /[0-9]/.test(text)) {
-    return { text: `That would be ${formatNumber(math)}, sir.`, source: "tool" };
-  }
-
-  // --- Open websites ---
-  // Questions ("how did google start") are not commands, so they never open a tab.
-  const isQuestion = isFactualQuestion(text);
-  const openMatch = !isQuestion && text.match(/\b(?:open|launch|go to|visit|navigate to|start)\s+([a-z\s.]+)/);
+  // --- Open websites --- known names must match exactly; anything else needs a full address.
+  const openMatch = request.match(/^(?:open|launch|go to|visit|navigate to|start) (?:the )?(.+?)(?: website| site| app)?$/i);
   if (openMatch) {
-    const key = openMatch[1].replace(/\.com|\.org|website|site|the|app/g, "").trim();
-    const found = Object.entries(SITES).find(
-      ([k, v]) => key === k || key.includes(k) || key.includes(v.name.toLowerCase())
-    );
-    if (found) {
-      const [, v] = found;
-      return { text: `Opening ${v.name} for you, sir.`, action: "open", url: v.url, source: "tool" };
+    const target = openMatch[1];
+    const key = target.toLowerCase().replace(/\s|\.com$/g, "");
+    const site = Object.entries(SITES).find(
+      ([k, v]) => key === k || key === v.name.toLowerCase().replace(/\s/g, "")
+    )?.[1];
+    if (site) {
+      return { text: `Opening ${site.name} for you, sir.`, action: "open", url: site.url, source: "tool" };
     }
-    if (/\.[a-z]{2,}/.test(key)) {
-      const url = key.startsWith("http") ? key : `https://${key}`;
-      return { text: `Opening ${key}, sir.`, action: "open", url, source: "tool" };
+    if (/^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?$/i.test(target)) {
+      const url = /^https?:/i.test(target) ? target : `https://${target}`;
+      return { text: `Opening ${target}, sir.`, action: "open", url, source: "tool" };
     }
   }
 
   // --- Explicit web search ---
-  const searchMatch = !isQuestion && text.match(/\b(?:search(?: for)?|google|look up|find)\s+(?:for\s+)?(.+)/);
-  if (searchMatch && searchMatch[1]) {
-    const q = searchMatch[1].trim();
+  const q = request.match(/^(?:search(?: the web| online| google)?(?: for)?|google|look up|find(?= .+ online$)) (.+)$/i)?.[1];
+  if (q) {
     return {
       text: `Searching the web for ${q}.`,
       action: "search",
@@ -255,25 +264,21 @@ function matchTool(raw: string, ctx: BrainContext): BrainResult | null {
     };
   }
 
-  // --- Thanks / farewell ---
-  if (includes(text, "thank", "thanks", "appreciate")) {
-    return { text: "Always a pleasure, sir.", source: "tool" };
-  }
-  if (
-    includes(text, "goodbye", "bye jarvis", "shut down", "power off", "good night", "go to sleep")
-  ) {
+  if (COMMANDS.thanks.test(text)) return { text: "Always a pleasure, sir.", source: "tool" };
+  if (COMMANDS.farewell.test(text)) {
     return {
       text: "Very good, sir. JARVIS powering down. Call me when you need me.",
       source: "tool",
     };
   }
-  if (includes(text, "how are you", "how do you feel")) {
-    return { text: "All circuits nominal and running at peak efficiency, thank you for asking." };
+  if (COMMANDS.mood.test(text)) {
+    return { text: "All circuits nominal and running at peak efficiency, thank you for asking.", source: "tool" };
   }
-  if (includes(text, "help", "what can you do", "commands", "what do you do")) {
+  if (COMMANDS.help.test(text)) {
     return {
+      source: "tool",
       text:
-        "I can analyse your system, report performance and battery, tell the time, open websites, run web searches, do calculations, and now answer any question using a live neural network. Just speak or type, sir.",
+        "I can analyse your system, report performance and battery, tell the time, open websites, run web searches and do calculations. Open questions go to Pollinations AI. Just speak or type, sir.",
     };
   }
 
@@ -325,6 +330,7 @@ export async function processCommand(
           source: "ai",
           text: reply,
           url: knowledge?.url,
+          device: isAboutDevice(raw),
         };
       } catch {
         if (knowledge) {
@@ -343,7 +349,7 @@ export async function processCommand(
     onStatus?.("Connecting to neural network…");
     try {
       const reply = await reasonWithAI(raw, ctx, null, onStatus);
-      return { source: "ai", text: reply };
+      return { source: "ai", text: reply, device: isAboutDevice(raw) };
     } catch (e) {
       return gracefulFallback(raw, e);
     }
@@ -359,8 +365,12 @@ async function reasonWithAI(
   knowledge: { title: string; extract: string; url: string } | null,
   onStatus?: (s: string) => void
 ): Promise<string> {
+  const aboutDevice = isAboutDevice(raw);
   const messages: ChatMessage[] = [
-    { role: "system", content: buildSystemPrompt(ctx.system, ctx.performance) },
+    {
+      role: "system",
+      content: aboutDevice ? buildSystemPrompt(ctx.system, ctx.performance) : buildSystemPrompt(null, null),
+    },
   ];
 
   if (knowledge) {
@@ -371,21 +381,14 @@ async function reasonWithAI(
   }
 
   // Append recent memory (user/assistant turns).
-  for (const m of ctx.history.slice(-6)) messages.push(m);
+  // Replies with device details are left out unless this question is about the device too.
+  for (const m of ctx.history.slice(-6)) {
+    if (aboutDevice || !m.device) messages.push({ role: m.role, content: m.content });
+  }
 
   messages.push({ role: "user", content: raw });
 
-  let reply: string;
-  try {
-    reply = await askAgent(messages, onStatus);
-  } catch (postErr) {
-    // Fallback to the simpler GET endpoint (no multi-turn memory) so we still
-    // answer when the POST path is rate-limited or blocked.
-    onStatus?.("Switching to backup channel…");
-    const sys = buildSystemPrompt(ctx.system, ctx.performance);
-    reply = await askAgentSimple(sys, knowledge ? `${raw}\n(Context: ${knowledge.extract})` : raw);
-  }
-  return trimForSpeech(reply);
+  return trimForSpeech(await askAgent(messages, onStatus));
 }
 
 function gracefulFallback(raw: string, e: unknown): BrainResult {

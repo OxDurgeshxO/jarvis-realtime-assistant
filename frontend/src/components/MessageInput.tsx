@@ -2,15 +2,16 @@ import { useState, useRef } from 'react'
 
 interface Props {
   onSend: (content: string) => void
-  disabled?: boolean
+  /** A reply is pending: typing still works, sending does not. */
+  busy?: boolean
 }
 
-export default function MessageInput({ onSend, disabled = false }: Props) {
+export default function MessageInput({ onSend, busy = false }: Props) {
   const [value, setValue] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
 
   const handleSubmit = () => {
-    if (!value.trim() || disabled) return
+    if (!value.trim() || busy) return
     onSend(value)
     setValue('')
     inputRef.current?.focus()
@@ -32,12 +33,12 @@ export default function MessageInput({ onSend, disabled = false }: Props) {
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="Type a message..."
-        disabled={disabled}
-        className="flex-1 bg-transparent text-sm text-[var(--jarvis-text)] placeholder-[var(--jarvis-text-secondary)] outline-none disabled:opacity-50"
+        aria-label="Message"
+        className="flex-1 min-w-0 bg-transparent text-sm text-[var(--jarvis-text)] placeholder-[var(--jarvis-text-secondary)] outline-none"
       />
       <button
         onClick={handleSubmit}
-        disabled={!value.trim() || disabled}
+        disabled={!value.trim() || busy}
         className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full bg-[var(--jarvis-primary)] text-white text-sm disabled:opacity-30 hover:opacity-90 transition-opacity"
         aria-label="Send message"
       >

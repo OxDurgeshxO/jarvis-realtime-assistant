@@ -4,6 +4,8 @@ interface Props {
   status: VoiceStatus
   onToggle: () => void
   disabled?: boolean
+  /** The browser has no speech recognition. */
+  unsupported?: boolean
 }
 
 const statusLabels: Record<VoiceStatus, string> = {
@@ -20,16 +22,18 @@ const statusColors: Record<VoiceStatus, string> = {
   speaking: 'bg-green-500 text-white border-green-500',
 }
 
-export default function VoiceButton({ status, onToggle, disabled = false }: Props) {
+export default function VoiceButton({ status, onToggle, disabled = false, unsupported = false }: Props) {
+  const blocked = unsupported || (disabled && status === 'idle')
+  const label = unsupported ? 'Voice input is not supported in this browser' : statusLabels[status]
   return (
     <button
       onClick={onToggle}
-      disabled={disabled && status === 'idle'}
+      disabled={blocked}
       className={`shrink-0 w-10 h-10 flex items-center justify-center rounded-full border transition-all ${
         statusColors[status]
-      } ${disabled && status === 'idle' ? 'opacity-30' : 'hover:opacity-80'}`}
-      aria-label={statusLabels[status]}
-      title={statusLabels[status]}
+      } ${blocked ? 'opacity-30' : 'hover:opacity-80'}`}
+      aria-label={label}
+      title={label}
     >
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />

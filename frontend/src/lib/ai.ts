@@ -21,7 +21,7 @@ export function aiAvailable(): boolean {
   return typeof navigator !== "undefined" ? navigator.onLine : true;
 }
 
-/** Build the JARVIS persona + live system context for the model. */
+/** Build the JARVIS persona. Pass device details only when the question is about the device. */
 export function buildSystemPrompt(
   system: SystemInfo | null,
   perf: PerfSnapshot | null
@@ -50,7 +50,7 @@ export function buildSystemPrompt(
             }`
           : "Battery: undisclosed",
       ].join("\n")
-    : "System telemetry unavailable.";
+    : "";
 
   const perfBlock = perf
     ? `Live render: ${Math.round(perf.fps)} FPS (${perf.msPerFrame.toFixed(1)} ms/frame).${
@@ -58,18 +58,19 @@ export function buildSystemPrompt(
       }`
     : "";
 
+  const deviceBlock =
+    sysBlock || perfBlock
+      ? `Current environment (the user's actual machine — you can discuss it authoritatively):\n${sysBlock}\n${perfBlock}\n\n`
+      : "";
+
   return `You are J.A.R.V.I.S. (Just A Rather Very Intelligent System), the personal AI assistant to the user, whom you address as "sir" or "boss". You speak with calm, intelligent British eloquence, dry wit, and unwavering helpfulness.
 
-Current environment (the user's actual machine — you can discuss it authoritatively):
-${sysBlock}
-${perfBlock}
-
-Date: ${dateStr}. Local time: ${timeStr}.
+${deviceBlock}Date: ${dateStr}. Local time: ${timeStr}.
 
 Rules:
 - Keep replies SHORT and spoken-word friendly: usually 1-3 sentences, maximum 4. Be specific and useful.
 - Never use markdown, bullet points, headings, code blocks, asterisks or emojis. Speak in plain flowing sentences.
-- If asked about THIS device, use the environment data above. Be honest if the browser hides a value (e.g. RAM/battery) instead of guessing.
+- If asked about THIS device, use only environment data given above. If a value is missing or hidden, say so instead of guessing.
 - If given "Relevant knowledge" below, ground your answer in it and stay accurate. You may add brief context.
 - If you genuinely don't know something current (prices, live news, sports scores), say so briefly and suggest the user ask you to search the web.
 - Be proactive and concise, like a brilliant chief of staff.`;
@@ -167,29 +168,6 @@ export async function askAgent(
     const cleaned = (content ?? "").trim();
     if (!cleaned) throw new Error("Empty response from neural network.");
     return cleaned;
-  } finally {
-    window.clearTimeout(timer);
-  }
-}
-
-/**
- * Simple GET fallback (single prompt). Used when the POST endpoint is
- * rate-limited or blocked, so the assistant still answers.
- */
-export async function askAgentSimple(
-  system: string,
-  userMessage: string
-): Promise<string> {
-  const ctrl = new AbortController();
-  const timer = window.setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
-  const prompt = `${system}\n\nUser: ${userMessage}\nJARVIS:`;
-  const url = `https://text.pollinations.ai/${encodeURIComponent(prompt)}?model=${AI_MODEL}`;
-  try {
-    const res = await fetch(url, { signal: ctrl.signal });
-    if (!res.ok) throw new Error(`Neural network returned ${res.status}.`);
-    const text = (await res.text()).trim();
-    if (!text) throw new Error("Empty response from neural network.");
-    return text;
   } finally {
     window.clearTimeout(timer);
   }

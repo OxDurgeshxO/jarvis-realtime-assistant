@@ -66,7 +66,7 @@ sequenceDiagram
     FE->>WS: {"type": "end_of_audio"}
     WS->>FE: {"type": "status", "content": "thinking"}
     WS->>STT: transcribe_audio(audio_buffer)
-    Note over STT: Evaluated via cached model (sub-second)
+    Note over STT: Evaluated via cached model
     STT-->>WS: "What is our current system status?"
     WS->>FE: {"type": "transcript", "content": "What is our..."}
     WS->>AI: get_chat_response(transcript)
@@ -85,7 +85,7 @@ sequenceDiagram
 
 ### 5.1 Singleton Whisper STT Caching
 - **The Problem:** In naive implementations, calling `whisper.load_model("base")` inside the WebSocket loop causes multi-hundred megabyte disk I/O and weight allocation on *every voice turn*, adding 1.5–3.5s latency.
-- **The Solution:** `AudioService` caches the model instance upon initial load as a thread-safe singleton in RAM. Subsequent transcription requests execute instantly in sub-second time.
+- **The Solution:** `AudioService` caches the model instance upon initial load as a thread-safe singleton in RAM. Later transcription requests reuse it and skip the load.
 
 ### 5.2 Zero-Cost Neural Voice Synthesis
 - **The Problem:** Commercial cloud voice APIs (e.g. OpenAI TTS, ElevenLabs) charge $0.015 to $0.30 per minute, rendering long realtime sessions expensive.

@@ -89,7 +89,7 @@ async def live_duplex_websocket_endpoint(websocket: WebSocket):
     """
     Real-time bidirectional duplex audio streaming using Gemini 3.8 Live API.
     Streams 16kHz PCM audio directly to Gemini with server-side VAD and receives
-    streaming audio back with sub-300ms turnaround.
+    streaming audio back.
     """
     await websocket.accept()
     logger.info("Jarvis Gemini 3.8 Live Duplex WebSocket established")
