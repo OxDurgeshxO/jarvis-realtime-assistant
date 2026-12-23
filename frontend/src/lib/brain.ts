@@ -17,6 +17,7 @@ export interface BrainContext {
   aiEnabled: boolean;
 }
 
+/** `action` opens a new tab, so set it only for explicit commands. A `url` alone is shown as a link. */
 export interface BrainResult extends JarvisResponse {
   source?: "tool" | "knowledge" | "ai" | "fallback";
 }
@@ -224,7 +225,9 @@ function matchTool(raw: string, ctx: BrainContext): BrainResult | null {
   }
 
   // --- Open websites ---
-  const openMatch = text.match(/(?:open|launch|go to|visit|navigate to|start)\s+([a-z\s.]+)/);
+  // Questions ("how did google start") are not commands, so they never open a tab.
+  const isQuestion = isFactualQuestion(text);
+  const openMatch = !isQuestion && text.match(/\b(?:open|launch|go to|visit|navigate to|start)\s+([a-z\s.]+)/);
   if (openMatch) {
     const key = openMatch[1].replace(/\.com|\.org|website|site|the|app/g, "").trim();
     const found = Object.entries(SITES).find(
@@ -241,7 +244,7 @@ function matchTool(raw: string, ctx: BrainContext): BrainResult | null {
   }
 
   // --- Explicit web search ---
-  const searchMatch = text.match(/(?:search(?: for)?|google|look up|find)\s+(?:for\s+)?(.+)/);
+  const searchMatch = !isQuestion && text.match(/\b(?:search(?: for)?|google|look up|find)\s+(?:for\s+)?(.+)/);
   if (searchMatch && searchMatch[1]) {
     const q = searchMatch[1].trim();
     return {
@@ -311,7 +314,6 @@ export async function processCommand(
       return {
         source: "knowledge",
         text: `${knowledge.extract}`,
-        action: "open",
         url: knowledge.url,
       };
     }
@@ -322,7 +324,6 @@ export async function processCommand(
         return {
           source: "ai",
           text: reply,
-          action: "open",
           url: knowledge?.url,
         };
       } catch {
@@ -330,7 +331,6 @@ export async function processCommand(
           return {
             source: "knowledge",
             text: knowledge.extract,
-            action: "open",
             url: knowledge.url,
           };
         }
@@ -394,7 +394,6 @@ function gracefulFallback(raw: string, e: unknown): BrainResult {
   return {
     source: "fallback",
     text: `I could not reach my neural network, sir — ${reason} In the meantime, shall I search the web for "${raw.trim()}"?`,
-    action: "search",
     url: `https://www.google.com/search?q=${encodeURIComponent(raw.trim())}`,
   };
 }
