@@ -15,12 +15,12 @@ const COMMANDS = [
 
 export default function CommandHints({ onCommand }: Props) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex sm:flex-wrap gap-2">
       {COMMANDS.map((c) => (
         <button
           key={c}
           onClick={() => onCommand(c)}
-          className="rounded-full border border-cyan-400/25 bg-cyan-400/5 px-3 py-1 text-[11px] text-cyan-200/90 transition hover:border-cyan-300/60 hover:bg-cyan-400/15 hover:text-glow"
+          className="shrink-0 rounded-full border border-cyan-400/25 bg-cyan-400/5 px-3 py-1 text-[11px] text-cyan-200/90 transition hover:border-cyan-300/60 hover:bg-cyan-400/15 hover:text-glow"
         >
           {c}
         </button>

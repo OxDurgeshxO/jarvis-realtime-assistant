@@ -14,7 +14,7 @@ import { usePerformance } from '../hooks/usePerformance'
 import { useSpeech } from '../hooks/useSpeech'
 import { useMicAnalyser } from '../hooks/useMicAnalyser'
 import { gatherSystemInfo } from '../lib/systemInfo'
-import { processCommand, type BrainContext } from '../lib/brain'
+import { processCommand, type BrainContext, type BrainResult } from '../lib/brain'
 import type { ChatMessage } from '../lib/ai'
 import type { Message, WsMessage, VoiceStatus, SystemInfo } from '../types'
 import { backendChatEnabled, liveVoiceEnabled } from '../lib/flags'
@@ -270,31 +270,32 @@ export default function ChatContainer() {
         aiEnabled: true,
       }
 
-      let res
+      let res: BrainResult
       try {
         res = await processCommand(clean, ctx, (status) => setAiStatus(status))
       } catch {
         res = {
           text: "My apologies, sir. I encountered a minor disruption while analyzing that request.",
-          action: "search" as const,
+          source: "fallback",
           url: `https://www.google.com/search?q=${encodeURIComponent(clean)}`,
         }
       }
 
       setAiStatus('')
 
-      // Handle action link
+      // Explicit "open" and "search" commands open a tab. Anything else only shows a link.
       let link: { url: string; label: string } | undefined
-      if ((res.action === 'open' || res.action === 'search') && res.url) {
-        try {
-          window.open(res.url, '_blank', 'noopener,noreferrer')
-        } catch {
-          /* browser popup blocked */
+      if (res.url) {
+        let label = res.source === 'fallback' ? 'Search the Web' : 'Read on Wikipedia'
+        if (res.action === 'open' || res.action === 'search') {
+          try {
+            window.open(res.url, '_blank', 'noopener,noreferrer')
+          } catch {
+            /* browser popup blocked */
+          }
+          label = res.action === 'search' ? 'View Web Search Results' : 'Open Link'
         }
-        link = {
-          url: res.url,
-          label: res.action === 'search' ? 'View Web Search Results' : 'Open Link',
-        }
+        link = { url: res.url, label }
       }
 
       const replyText = res.text
@@ -369,12 +370,12 @@ export default function ChatContainer() {
   }, [wakeMode, speech])
 
   return (
-    <div className="flex flex-col h-dvh bg-[var(--jarvis-bg)] text-[#cfe8ff] overflow-hidden select-none">
+    <div className="flex flex-col h-dvh bg-[var(--jarvis-bg)] text-[#cfe8ff] overflow-hidden">
       {/* HUD Header */}
-      <header className="flex items-center justify-between px-6 py-2.5 border-b border-cyan-400/20 bg-slate-950/80 backdrop-blur-md shrink-0 z-20">
+      <header className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-6 py-2.5 border-b border-cyan-400/20 bg-slate-950/80 backdrop-blur-md shrink-0 z-20">
         <div className="flex items-center gap-3">
           <div className="h-3 w-3 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_10px_#38e1ff]" />
-          <h1 className="font-display text-base font-bold tracking-[0.25em] text-cyan-200 text-glow">
+          <h1 className="font-display text-base font-bold tracking-widest sm:tracking-[0.25em] text-cyan-200 text-glow">
             J.A.R.V.I.S.
           </h1>
           <span className="hidden sm:inline-block text-[10px] uppercase tracking-widest text-cyan-400/60 border-l border-cyan-400/20 pl-3">
@@ -387,7 +388,7 @@ export default function ChatContainer() {
           )}
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {showLive && (
             <LiveVoiceButton
               active={liveActive}
@@ -409,7 +410,7 @@ export default function ChatContainer() {
                 : 'border-cyan-400/30 text-cyan-300/60 hover:text-cyan-200 hover:bg-cyan-400/10'
             }`}
           >
-            <span>WAKE WORD: {wakeMode ? 'ON' : 'OFF'}</span>
+            <span>WAKE<span className="hidden sm:inline"> WORD</span>: {wakeMode ? 'ON' : 'OFF'}</span>
           </button>
 
           {/* Mute voice output toggle */}
@@ -433,7 +434,8 @@ export default function ChatContainer() {
             onClick={() => setHudMode((v) => !v)}
             className="flex items-center gap-1.5 px-3 py-1 rounded border border-cyan-400/30 text-[11px] font-display uppercase tracking-wider text-cyan-300 hover:bg-cyan-400/10 transition"
           >
-            <span>{hudMode ? '◈ Cockpit HUD' : '◇ Minimal Chat'}</span>
+            <span className="sm:hidden">{hudMode ? '◈ HUD' : '◇ Chat'}</span>
+            <span className="hidden sm:inline">{hudMode ? '◈ Cockpit HUD' : '◇ Minimal Chat'}</span>
           </button>
 
           {/* Connection badge */}
@@ -445,7 +447,7 @@ export default function ChatContainer() {
                   : 'bg-cyan-400 shadow-[0_0_6px_#38e1ff]'
               }`}
             />
-            <span className="text-[11px] text-cyan-300/80">
+            <span className="sr-only sm:not-sr-only text-[11px] text-cyan-300/80">
               {isConnected ? 'LIVE WS' : 'NEURAL CORE'}
             </span>
           </div>
@@ -456,10 +458,10 @@ export default function ChatContainer() {
       <div className="flex-1 flex flex-col overflow-hidden relative hud-grid">
         {/* Top telemetry & Arc Reactor grid when HUD mode is active */}
         {hudMode && (
-          <div className="shrink-0 p-4 border-b border-cyan-400/15 bg-slate-950/50 backdrop-blur-sm">
+          <div className="shrink-0 max-h-[45dvh] overflow-y-auto p-4 border-b border-cyan-400/15 bg-slate-950/50 backdrop-blur-sm">
             <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
               {/* Left: System Panel */}
-              <div className="hidden md:block">
+              <div className="hidden md:block max-h-[36dvh] overflow-y-auto">
                 <SystemPanel system={system} scanning={scanning} onRescan={scanSystem} />
               </div>
 
@@ -488,7 +490,7 @@ export default function ChatContainer() {
               </div>
 
               {/* Right: Performance Panel */}
-              <div className="hidden md:block">
+              <div className="hidden md:block max-h-[36dvh] overflow-y-auto">
                 <PerformancePanel snapshot={snapshot} history={perfHistory} />
               </div>
             </div>
