@@ -26,7 +26,7 @@ jobs:
         include:
           - name: backend
             context: backend
-            dockerfile: backend/Dockerfile.prod
+            dockerfile: backend/Dockerfile
           - name: frontend
             context: frontend
             dockerfile: frontend/Dockerfile
