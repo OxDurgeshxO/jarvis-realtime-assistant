@@ -1,9 +1,5 @@
-import type { PerfSnapshot } from "@/types";
-
-interface Props {
-  snapshot: PerfSnapshot;
-  history: number[];
-}
+import { useRef } from "react";
+import { usePerformance } from "@/hooks/usePerformance";
 
 function fpsColor(fps: number): string {
   if (fps >= 50) return "#62ffbd";
@@ -45,7 +41,9 @@ function Sparkline({ data, max = 120 }: { data: number[]; max?: number }) {
   );
 }
 
-export default function PerformancePanel({ snapshot, history }: Props) {
+export default function PerformancePanel() {
+  const panelRef = useRef<HTMLElement>(null);
+  const { snapshot, history } = usePerformance(panelRef);
   const fps = Math.round(snapshot.fps);
   const color = fpsColor(fps);
   const memPct =
@@ -54,7 +52,7 @@ export default function PerformancePanel({ snapshot, history }: Props) {
       : 0;
 
   return (
-    <section className="panel clip-corner relative overflow-hidden p-4">
+    <section ref={panelRef} className="panel clip-corner relative overflow-hidden p-4">
       <h2 className="mb-3 font-display text-xs font-bold uppercase tracking-[0.25em] text-cyan-300">
         ◈ Live Performance
       </h2>

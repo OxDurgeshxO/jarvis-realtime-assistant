@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { speechErrorMessage } from "@/lib/speechError";
 
 interface UseSpeechOptions {
   onTranscript?: (text: string) => void;
@@ -28,7 +29,9 @@ function pickVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undef
 }
 
 export function useSpeech({ onTranscript }: UseSpeechOptions = {}) {
-  const [recognitionSupported, setRecognitionSupported] = useState(false);
+  const [recognitionSupported] = useState(
+    () => !!(window.SpeechRecognition || window.webkitSpeechRecognition)
+  );
   const [synthesisSupported] = useState(
     () => typeof window !== "undefined" && "speechSynthesis" in window
   );
@@ -36,6 +39,7 @@ export function useSpeech({ onTranscript }: UseSpeechOptions = {}) {
   const [voiceURI, setVoiceURI] = useState<string>("");
   const [speaking, setSpeaking] = useState(false);
   const [listening, setListening] = useState(false);
+  const [wakeMode, setWakeMode] = useState(false);
   const [interim, setInterim] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -49,11 +53,8 @@ export function useSpeech({ onTranscript }: UseSpeechOptions = {}) {
     callbackRef.current = onTranscript;
   }, [onTranscript]);
 
-  // Detect support + load voices.
+  // Load voices.
   useEffect(() => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    setRecognitionSupported(!!SR);
-
     if ("speechSynthesis" in window) {
       const load = () => {
         const v = window.speechSynthesis.getVoices();
@@ -79,7 +80,11 @@ export function useSpeech({ onTranscript }: UseSpeechOptions = {}) {
     rec.maxAlternatives = 1;
     rec.continuous = continuous;
 
+    // A replaced recogniser still fires its last events. They must not touch the new session.
+    const isCurrent = () => recognitionRef.current === rec;
+
     rec.onresult = (event: SpeechRecognitionEvent) => {
+      if (!isCurrent()) return;
       let interimText = "";
       let finalText = "";
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -116,18 +121,17 @@ export function useSpeech({ onTranscript }: UseSpeechOptions = {}) {
     };
 
     rec.onerror = (event: SpeechRecognitionErrorEvent) => {
-      if (event.error === "no-speech" || event.error === "aborted") return;
-      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        setError("Microphone access denied. Please allow microphone permission.");
-        wakeActiveRef.current = false;
-        wantListeningRef.current = false;
-        setListening(false);
-      } else if (event.error === "network") {
-        setError("Speech recognition needs an internet connection.");
-      }
+      const message = speechErrorMessage(event.error);
+      if (!message || !isCurrent()) return;
+      setError(message);
+      wakeActiveRef.current = false;
+      wantListeningRef.current = false;
+      setWakeMode(false);
+      setListening(false);
     };
 
     rec.onend = () => {
+      if (!isCurrent()) return;
       setInterim("");
       if (wakeActiveRef.current) {
         // Restart to keep hands-free mode alive (browsers auto-stop on silence).
@@ -135,7 +139,9 @@ export function useSpeech({ onTranscript }: UseSpeechOptions = {}) {
           rec.start();
           return;
         } catch {
-          /* fall through */
+          wakeActiveRef.current = false;
+          setWakeMode(false);
+          setError("Listening for the wake word stopped. Turn it on again.");
         }
       }
       setListening(false);
@@ -167,27 +173,30 @@ export function useSpeech({ onTranscript }: UseSpeechOptions = {}) {
   /** Continuous hands-free mode triggered by the wake word "Jarvis". */
   const startWakeMode = useCallback(() => {
     setError(null);
-    if (listening) return false;
     const rec = createRecognition(true);
     if (!rec) {
       setError("Speech recognition is not supported in this browser.");
-      return false;
+      return;
     }
+    const previous = recognitionRef.current;
     recognitionRef.current = rec;
-    wakeActiveRef.current = true;
+    previous?.abort();
+    window.speechSynthesis?.cancel();
     try {
       rec.start();
+      wakeActiveRef.current = true;
+      setWakeMode(true);
       setListening(true);
-      return true;
     } catch {
+      setListening(false);
       setError("Could not start background listening.");
-      return false;
     }
-  }, [createRecognition, listening]);
+  }, [createRecognition]);
 
   const stopWakeMode = useCallback(() => {
     wakeActiveRef.current = false;
     wantListeningRef.current = false;
+    setWakeMode(false);
     const rec = recognitionRef.current;
     if (rec) {
       try {
@@ -203,6 +212,7 @@ export function useSpeech({ onTranscript }: UseSpeechOptions = {}) {
   const stopListening = useCallback(() => {
     wakeActiveRef.current = false;
     wantListeningRef.current = false;
+    setWakeMode(false);
     const rec = recognitionRef.current;
     if (rec) {
       try {
@@ -260,6 +270,7 @@ export function useSpeech({ onTranscript }: UseSpeechOptions = {}) {
     setVoice,
     speaking,
     listening,
+    wakeMode,
     interim,
     error,
     listen,

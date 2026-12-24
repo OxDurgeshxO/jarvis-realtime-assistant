@@ -9,13 +9,11 @@ import SystemPanel from './SystemPanel'
 import PerformancePanel from './PerformancePanel'
 import CommandHints from './CommandHints'
 import { useWebSocket } from '../hooks/useWebSocket'
-import { useAudioPlayer } from '../hooks/useAudioPlayer'
-import { usePerformance } from '../hooks/usePerformance'
 import { useSpeech } from '../hooks/useSpeech'
 import { useMicAnalyser } from '../hooks/useMicAnalyser'
 import { gatherSystemInfo } from '../lib/systemInfo'
-import { processCommand, type BrainContext, type BrainResult } from '../lib/brain'
-import type { ChatMessage } from '../lib/ai'
+import { samplePerformance } from '../lib/performance'
+import { isAboutDevice, processCommand, type BrainContext, type BrainResult } from '../lib/brain'
 import type { Message, WsMessage, VoiceStatus, SystemInfo } from '../types'
 import { backendChatEnabled, liveVoiceEnabled } from '../lib/flags'
 import { useLiveVoice } from '../hooks/useLiveVoice'
@@ -39,7 +37,6 @@ export default function ChatContainer() {
   const [aiStatus, setAiStatus] = useState('')
   const [hudMode, setHudMode] = useState(true)
   const [muted, setMuted] = useState(false)
-  const [wakeMode, setWakeMode] = useState(false)
   const [system, setSystem] = useState<SystemInfo | null>(null)
   const [scanning, setScanning] = useState(false)
 
@@ -47,12 +44,6 @@ export default function ChatContainer() {
   const systemRef = useRef<SystemInfo | null>(null)
   const mutedRef = useRef(muted)
   const isConnectedRef = useRef(false)
-
-  const { snapshot, history: perfHistory } = usePerformance()
-  const snapshotRef = useRef(snapshot)
-  useEffect(() => {
-    snapshotRef.current = snapshot
-  }, [snapshot])
 
   useEffect(() => {
     messagesRef.current = messages
@@ -79,8 +70,6 @@ export default function ChatContainer() {
   useEffect(() => {
     systemRef.current = system
   }, [system])
-
-  const { playAudio } = useAudioPlayer()
 
   // System telemetry scanner
   const scanSystem = useCallback(async () => {
@@ -120,14 +109,6 @@ export default function ChatContainer() {
   speakRef.current = speech.speak
 
   // WebSocket support (for optional backend server)
-  const handleBinaryAudio = useCallback(
-    (data: ArrayBuffer) => {
-      const blob = new Blob([data], { type: 'audio/webm;codecs=opus' })
-      playAudio(blob)
-    },
-    [playAudio]
-  )
-
   const handleWsMessage = useCallback((msg: WsMessage) => {
     switch (msg.type) {
       case 'token':
@@ -177,16 +158,10 @@ export default function ChatContainer() {
           },
         ])
         break
-      case 'transcript':
-        processRef.current(msg.content)
-        break
     }
   }, [])
 
-  const { connect, send, disconnect, isConnected } = useWebSocket(
-    handleWsMessage,
-    handleBinaryAudio
-  )
+  const { connect, send, disconnect, isConnected } = useWebSocket(handleWsMessage)
 
   isConnectedRef.current = isConnected
 
@@ -255,17 +230,18 @@ export default function ChatContainer() {
       }
 
       // Standalone intelligent processing via brain.ts
-      const convo: ChatMessage[] = messagesRef.current
+      const convo: BrainContext['history'] = messagesRef.current
         .filter((m) => m.role === 'user' || m.role === 'jarvis' || m.role === 'assistant')
         .slice(-10)
         .map((m) => ({
           role: m.role === 'user' ? 'user' : 'assistant',
           content: m.content || m.text || '',
+          device: m.device,
         }))
 
       const ctx: BrainContext = {
         system: systemRef.current,
-        performance: snapshotRef.current,
+        performance: isAboutDevice(clean) ? await samplePerformance() : null,
         history: convo,
         aiEnabled: true,
       }
@@ -311,6 +287,7 @@ export default function ChatContainer() {
           timestamp: Date.now(),
           time: Date.now(),
           link,
+          device: res.device,
         },
       ])
 
@@ -326,12 +303,7 @@ export default function ChatContainer() {
 
   const startLive = (passphrase?: string) => {
     speech.cancelSpeak()
-    if (wakeMode) {
-      speech.stopWakeMode()
-      setWakeMode(false)
-    } else if (speech.listening) {
-      speech.stopListening()
-    }
+    if (speech.listening) speech.stopListening()
     live.start(passphrase)
   }
 
@@ -342,32 +314,19 @@ export default function ChatContainer() {
       return
     }
     if (speech.listening) {
-      if (wakeMode) {
-        speech.stopWakeMode()
-      } else {
-        speech.stopListening()
-      }
+      if (speech.wakeMode) speech.stopWakeMode()
+      else speech.stopListening()
     } else {
       if (speech.speaking) speech.cancelSpeak()
-      if (wakeMode) {
-        speech.startWakeMode()
-      } else {
-        speech.listen()
-      }
+      speech.listen()
     }
-  }, [speech, wakeMode, liveActive, live])
+  }, [speech, liveActive, live])
 
   // Toggle wake word hands-free mode
   const handleWakeToggle = useCallback(() => {
-    const nextMode = !wakeMode
-    setWakeMode(nextMode)
-    if (speech.listening) {
-      speech.stopListening()
-      if (nextMode) {
-        speech.startWakeMode()
-      }
-    }
-  }, [wakeMode, speech])
+    if (speech.wakeMode) speech.stopWakeMode()
+    else speech.startWakeMode()
+  }, [speech])
 
   return (
     <div className="flex flex-col h-dvh bg-[var(--jarvis-bg)] text-[#cfe8ff] overflow-hidden">
@@ -402,15 +361,16 @@ export default function ChatContainer() {
           {/* Wake word toggle */}
           <button
             onClick={handleWakeToggle}
-            disabled={liveActive}
-            title={wakeMode ? 'Wake word active (Say "Jarvis")' : 'Wake word inactive'}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded border text-[10px] font-mono tracking-wider transition ${
-              wakeMode
+            disabled={liveActive || !speech.recognitionSupported}
+            aria-pressed={speech.wakeMode}
+            title={speech.wakeMode ? 'Wake word active (Say "Jarvis")' : 'Wake word inactive'}
+            className={`flex items-center gap-1 px-2.5 py-1 rounded border text-[10px] font-mono tracking-wider transition disabled:opacity-40 ${
+              speech.wakeMode
                 ? 'border-emerald-400/50 bg-emerald-500/10 text-emerald-300 shadow-[0_0_10px_rgba(52,211,153,0.2)]'
                 : 'border-cyan-400/30 text-cyan-300/60 hover:text-cyan-200 hover:bg-cyan-400/10'
             }`}
           >
-            <span>WAKE<span className="hidden sm:inline"> WORD</span>: {wakeMode ? 'ON' : 'OFF'}</span>
+            <span>WAKE<span className="hidden sm:inline"> WORD</span>: {speech.wakeMode ? 'ON' : 'OFF'}</span>
           </button>
 
           {/* Mute voice output toggle */}
@@ -491,7 +451,7 @@ export default function ChatContainer() {
 
               {/* Right: Performance Panel */}
               <div className="hidden md:block max-h-[36dvh] overflow-y-auto">
-                <PerformancePanel snapshot={snapshot} history={perfHistory} />
+                <PerformancePanel />
               </div>
             </div>
           </div>
@@ -516,11 +476,21 @@ export default function ChatContainer() {
             status={voiceStatus}
             onToggle={handleVoiceToggle}
             disabled={thinking}
+            unsupported={!speech.recognitionSupported && !liveActive}
           />
           <div className="flex-1">
-            <MessageInput onSend={processUserTurn} disabled={thinking} />
+            <MessageInput onSend={processUserTurn} busy={thinking} />
           </div>
         </div>
+        {speech.error && (
+          <p role="alert" className="px-6 pb-2 bg-slate-950/80 text-xs text-red-300">
+            {speech.error}
+          </p>
+        )}
+        <p className="px-6 pb-2 bg-slate-950/80 text-[11px] leading-snug text-cyan-200/70">
+          {!isConnected && 'Open questions are sent to Pollinations AI, and factual ones also to Wikipedia. '}
+          {!speech.recognitionSupported && 'This browser has no voice input.'}
+        </p>
       </div>
     </div>
   )

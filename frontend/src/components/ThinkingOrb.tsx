@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { startCanvasLoop } from "@/lib/visibleLoop";
 import type { VoiceStatus } from "../types";
 
 interface Props {
@@ -38,10 +39,11 @@ export default function ThinkingOrb({ status, levelRef, size = 160 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const statusRef = useRef(status);
   const timeRef = useRef(0);
-  const rafRef = useRef<number>(0);
+  const redrawRef = useRef(() => {});
 
   useEffect(() => {
     statusRef.current = status;
+    redrawRef.current();
   }, [status]);
 
   useEffect(() => {
@@ -72,8 +74,8 @@ export default function ThinkingOrb({ status, levelRef, size = 160 }: Props) {
       });
     }
 
-    const draw = () => {
-      timeRef.current += 0.02;
+    const draw = (seconds: number) => {
+      timeRef.current += seconds * 1.2;
       const t = timeRef.current;
       const currentStatus = statusRef.current;
       const theme = ORB_THEMES[currentStatus];
@@ -106,7 +108,7 @@ export default function ThinkingOrb({ status, levelRef, size = 160 }: Props) {
 
       // 2. Multi-Layer Orbital Dotted Rings
       particles.forEach((p, idx) => {
-        p.a += p.speed * 0.015 * (currentStatus === "thinking" ? 2.5 : 1);
+        p.a += p.speed * seconds * 0.9 * (currentStatus === "thinking" ? 2.5 : 1);
         const dynamicDist = size * (p.dist + Math.sin(t * 2 + p.phase) * 0.04 * (1 + level));
         const px = cx + Math.cos(p.a) * dynamicDist;
         const py = cy + Math.sin(p.a) * dynamicDist;
@@ -147,12 +149,11 @@ export default function ThinkingOrb({ status, levelRef, size = 160 }: Props) {
       ctx.arc(cx, cy, 3.5 + level * 4, 0, Math.PI * 2);
       ctx.fill();
       ctx.shadowBlur = 0;
-
-      rafRef.current = requestAnimationFrame(draw);
     };
 
-    rafRef.current = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(rafRef.current);
+    const loop = startCanvasLoop(canvas, draw, () => statusRef.current === "idle");
+    redrawRef.current = loop.redraw;
+    return loop.stop;
   }, [size, levelRef]);
 
   const currentTheme = ORB_THEMES[status];

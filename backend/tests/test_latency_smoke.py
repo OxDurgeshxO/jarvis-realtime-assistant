@@ -1,4 +1,4 @@
-"""Latency smoke test: in-process FastAPI overhead only (no network, no Whisper/Gemini/TTS calls).
+"""Latency smoke test: in-process FastAPI overhead only (no network, no Gemini calls).
 
 This guards against accidental slowdowns in the HTTP layer. It does NOT measure end-to-end voice
 latency; that needs a separate benchmark against real model calls.

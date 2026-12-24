@@ -3,8 +3,7 @@ import re
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
-from app.api import chat, voice
-from app.websocket import chat_ws, voice_ws
+from app.websocket import chat_ws
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -45,13 +44,8 @@ class WebSocketOriginMiddleware:
 
 app.add_middleware(WebSocketOriginMiddleware)
 
-# REST API Routes
-app.include_router(chat.router, prefix="/api", tags=["chat"])
-app.include_router(voice.router, prefix="/api", tags=["voice"])
-
 # WebSocket Routes
 app.include_router(chat_ws.router, prefix="/ws", tags=["websocket"])
-app.include_router(voice_ws.router, prefix="/ws", tags=["websocket"])
 
 @app.get("/health")
 async def health_check():
