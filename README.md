@@ -1,6 +1,6 @@
 # J.A.R.V.I.S. Realtime Assistant
 
-A voice and text assistant with a sci-fi cockpit UI: a React + TypeScript frontend and a FastAPI backend.
+A voice and text assistant with a sci-fi cockpit UI: a React + TypeScript frontend, and an optional FastAPI backend for local use.
 
 [Live demo](https://jarvis-assistant.durgeshdsinha.workers.dev/) · [Architecture notes](ARCHITECTURE.md) · [MIT License](LICENSE)
 
@@ -16,12 +16,12 @@ A voice and text assistant with a sci-fi cockpit UI: a React + TypeScript fronte
 - Cockpit view with an animated arc reactor, device information and a live FPS panel.
 - Owner-only Gemini Live voice at `?live`, through a Cloudflare token proxy. See [Gemini Live voice](#gemini-live-voice-owner-only).
 
-**Backend** (FastAPI):
+**Backend** (FastAPI, local only, not used by the live site):
 
+- WebSocket `/ws/chat` for Gemini text chat
 - `GET /health`
-- `POST /api/chat` and WebSocket `/ws/chat` for Gemini chat
-- `POST /api/voice/speak` for Edge-TTS speech synthesis
-- WebSocket `/ws/voice` (Whisper, then Gemini, then Edge-TTS) and `/ws/live-duplex` (Gemini Live)
+
+It has no login, so do not host it publicly.
 
 ## Run it
 
@@ -45,7 +45,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --port 8000
 ```
 
-Check it with `curl http://localhost:8000/health`. Gemini features need the `GOOGLE_API_KEY` environment variable. The server also starts without a key, and without `openai-whisper` installed (speech-to-text is then unavailable).
+Check it with `curl http://localhost:8000/health`. Gemini features need the `GOOGLE_API_KEY` environment variable. The server also starts without a key.
 
 ## Tests
 
@@ -94,6 +94,5 @@ To override, run `localStorage.setItem('jarvis.backendChat', 'off')` (or `'on'`)
 
 ## Known limitations
 
-- `/ws/live-duplex` does not connect yet. Live voice on the site uses the token Worker instead.
 - Gemini replies have not been tested against the real API; the tests mock it.
 - The page does not reconnect on its own. Reload after starting the backend.
