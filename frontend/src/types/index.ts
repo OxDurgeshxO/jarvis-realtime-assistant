@@ -20,7 +20,7 @@ export interface Message {
 }
 
 export interface WsMessage {
-  type: 'message' | 'token' | 'done' | 'error' | 'transcript' | 'status'
+  type: 'token' | 'done' | 'error'
   content: string
 }
 

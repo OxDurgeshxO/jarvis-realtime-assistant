@@ -5,11 +5,10 @@ from starlette.websockets import WebSocketDisconnect
 from app.main import app
 
 
-@pytest.mark.parametrize("path", ["/ws/chat", "/ws/voice", "/ws/live-duplex"])
 @pytest.mark.parametrize("origin", ["https://evil.example", "http://localhost.evil.example", "null"])
-def test_foreign_origin_is_rejected(path, origin):
+def test_foreign_origin_is_rejected(origin):
     with pytest.raises(WebSocketDisconnect) as closed:
-        with TestClient(app).websocket_connect(path, headers={"origin": origin}):
+        with TestClient(app).websocket_connect("/ws/chat", headers={"origin": origin}):
             pass
     assert closed.value.code == 1008
 

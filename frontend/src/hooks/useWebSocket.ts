@@ -2,9 +2,8 @@ import { useRef, useCallback, useState } from 'react'
 import type { WsMessage } from '../types'
 
 type MessageHandler = (msg: WsMessage) => void
-type BinaryHandler = (data: ArrayBuffer) => void
 
-export function useWebSocket(onMessage: MessageHandler, onBinary?: BinaryHandler) {
+export function useWebSocket(onMessage: MessageHandler) {
   const wsRef = useRef<WebSocket | null>(null)
   const [isConnected, setIsConnected] = useState(false)
 
@@ -23,7 +22,6 @@ export function useWebSocket(onMessage: MessageHandler, onBinary?: BinaryHandler
         }
 
         const ws = new WebSocket(wsUrl)
-        ws.binaryType = 'arraybuffer'
         wsRef.current = ws
 
         ws.onopen = () => setIsConnected(true)
@@ -34,15 +32,11 @@ export function useWebSocket(onMessage: MessageHandler, onBinary?: BinaryHandler
         }
 
         ws.onmessage = (event) => {
-          if (event.data instanceof ArrayBuffer) {
-            onBinary?.(event.data)
-          } else {
-            try {
-              const data: WsMessage = JSON.parse(event.data)
-              onMessage(data)
-            } catch {
-              console.warn('Unparseable WS message:', event.data)
-            }
+          try {
+            const data: WsMessage = JSON.parse(event.data)
+            onMessage(data)
+          } catch {
+            console.warn('Unparseable WS message:', event.data)
           }
         }
       } catch (err) {
@@ -50,18 +44,12 @@ export function useWebSocket(onMessage: MessageHandler, onBinary?: BinaryHandler
         setIsConnected(false)
       }
     },
-    [onMessage, onBinary]
+    [onMessage]
   )
 
   const send = useCallback((content: string) => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'message', content }))
-    }
-  }, [])
-
-  const sendBinary = useCallback((data: ArrayBuffer) => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
-      wsRef.current.send(data)
     }
   }, [])
 
@@ -71,5 +59,5 @@ export function useWebSocket(onMessage: MessageHandler, onBinary?: BinaryHandler
     setIsConnected(false)
   }, [])
 
-  return { connect, send, sendBinary, disconnect, isConnected }
+  return { connect, send, disconnect, isConnected }
 }

@@ -9,7 +9,6 @@ import SystemPanel from './SystemPanel'
 import PerformancePanel from './PerformancePanel'
 import CommandHints from './CommandHints'
 import { useWebSocket } from '../hooks/useWebSocket'
-import { useAudioPlayer } from '../hooks/useAudioPlayer'
 import { useSpeech } from '../hooks/useSpeech'
 import { useMicAnalyser } from '../hooks/useMicAnalyser'
 import { gatherSystemInfo } from '../lib/systemInfo'
@@ -72,8 +71,6 @@ export default function ChatContainer() {
     systemRef.current = system
   }, [system])
 
-  const { playAudio } = useAudioPlayer()
-
   // System telemetry scanner
   const scanSystem = useCallback(async () => {
     setScanning(true)
@@ -112,14 +109,6 @@ export default function ChatContainer() {
   speakRef.current = speech.speak
 
   // WebSocket support (for optional backend server)
-  const handleBinaryAudio = useCallback(
-    (data: ArrayBuffer) => {
-      const blob = new Blob([data], { type: 'audio/webm;codecs=opus' })
-      playAudio(blob)
-    },
-    [playAudio]
-  )
-
   const handleWsMessage = useCallback((msg: WsMessage) => {
     switch (msg.type) {
       case 'token':
@@ -169,16 +158,10 @@ export default function ChatContainer() {
           },
         ])
         break
-      case 'transcript':
-        processRef.current(msg.content)
-        break
     }
   }, [])
 
-  const { connect, send, disconnect, isConnected } = useWebSocket(
-    handleWsMessage,
-    handleBinaryAudio
-  )
+  const { connect, send, disconnect, isConnected } = useWebSocket(handleWsMessage)
 
   isConnectedRef.current = isConnected
 
